@@ -15,6 +15,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   final _api=MaxApi();
   bool _loading=true;
   String? _error;
+  String? _connectorMessage;
   List<Map<String,dynamic>> _items=[];
   List<Map<String,dynamic>> _homes=[];
   final Map<String,List<Map<String,dynamic>>> _members={};
@@ -34,7 +35,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Future<void> _load() async {
     try {
       if(widget.section=='memory') _items=await _api.memories();
-      if(widget.section=='tools') _items=await _api.connectedAccounts();
+      if(widget.section=='tools') {
+        try {
+          _items = await _api.connectedAccounts();
+        } catch (error) {
+          _connectorMessage = error.toString();
+        }
+      }
       if(widget.section=='home'){
         final data=await _api.homeRequest('/api/v1/homes');
         final raw=data is List?data:(data['homes']??data['data']?['homes']??[]);
@@ -54,20 +61,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   String _providerId(Map<String,dynamic> account)=>((account['provider']??account['providerId']??account['service']??account['name']??'').toString().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'),''));
-  Future<void> _connect(Map<String,String> provider) async {
-    try{
-      final result=await _api.startConnectorConnect(provider['path']!);
-      final url=(result['authorizationUrl']??result['url']??result['data']?['authorizationUrl'])?.toString()??'';
-      if(!url.startsWith('https://'))throw Exception('MAX Auth did not return a valid connection URL.');
-      await launchUrl(Uri.parse(url),mode:LaunchMode.externalApplication);
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
-  }
-  Future<void> _disconnect(Map<String,dynamic> account) async {
-    final id=(account['id']??'').toString();if(id.isEmpty)return;
-    final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Disconnect service?'),content:Text('Remove ${account['provider']??account['name']??'this service'} from your MAX Account?'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Disconnect'))]));
-    if(confirmed!=true)return;
-    try{await _api.disconnectConnector(id);if(mounted){setState(()=>_loading=true);await _load();}}
-    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+  Future<void> _openConnectionManager() async {
+    final uri = Uri.parse('https://chat.max-ai.name.ng');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open MAX Chat.')),
+      );
+    }
   }
 
   void _refresh(){setState(()=>_loading=true);_error=null;_load();}
@@ -83,43 +84,131 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       :_memoryView());
   }
 
-  Widget _toolsView(){
-    return ListView(padding:const EdgeInsets.all(16),children:[
-      const Text('Connect services to your MAX Account. Connection status is read directly from MAX Auth.',style:TextStyle(color:Colors.white54,height:1.45)),
-      const SizedBox(height:14),
-      ..._providers.map((provider){
-        final key=provider['id']!.replaceAll(RegExp(r'[^a-z0-9]'),'');
-        final linked=_items.where((a)=>_providerId(a)==key).toList();
-        final isConnected=linked.isNotEmpty;
-        return Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFF151519),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFF2B2B32))),child:Row(children:[
-          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(provider['name']!,style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:3),Text(provider['description']!,style:const TextStyle(color:Colors.white54,fontSize:12))])),
-          const SizedBox(width:8),
-          Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-            Text(isConnected?'Connected':'Not connected',style:TextStyle(fontSize:11,color:isConnected?const Color(0xFF86EFAC):Colors.white38)),
-            const SizedBox(height:7),
-            OutlinedButton(onPressed:()=>isConnected?_disconnect(linked.first):_connect(provider),child:Text(isConnected?'Disconnect':'Connect')),
-          ]),
-        ]));
-      }),
-    ]);
+  Widget _toolsView() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Connected services are shared with your MAX Account.',
+          style: TextStyle(color: Colors.white54, height: 1.45),
+        ),
+        if (_connectorMessage != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF17171B),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF34343C)),
+            ),
+            child: Text(
+              'This Android OAuth client cannot read connected-service status yet. MAX Auth must grant connected-apps:read.\n\n$_connectorMessage',
+              style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.45),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        ..._providers.map((provider) {
+          final key = provider['id']!.replaceAll(RegExp(r'[^a-z0-9]'), '');
+          final linked = _items.where((account) => _providerId(account) == key).toList();
+          final isConnected = linked.isNotEmpty;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 9),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF151519),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF2B2B32)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(provider['name']!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text(
+                        provider['description']!,
+                        style: const TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      _connectorMessage != null
+                          ? 'Status unavailable'
+                          : isConnected ? 'Connected' : 'Not connected',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isConnected ? const Color(0xFF86EFAC) : Colors.white38,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    OutlinedButton(
+                      onPressed: _openConnectionManager,
+                      child: const Text('Manage in MAX Chat'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 8),
+        const Text(
+          'The current MAX Auth OAuth API exposes connected-service status to approved clients, but native connect and disconnect actions are not yet available through the Android client.',
+          style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
+        ),
+      ],
+    );
   }
 
   Widget _imageView()=>widget.images.isEmpty?const Center(child:Text('No images in this conversation yet.',style:TextStyle(color:Colors.white54)))
     :GridView.builder(padding:const EdgeInsets.all(14),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10),itemCount:widget.images.length,itemBuilder:(c,i)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.memory(widget.images[i],fit:BoxFit.cover)));
 
-  Widget _memoryView()=>_items.isEmpty?const Center(child:Text('No saved memories were returned by MAX.',style:TextStyle(color:Colors.white54)))
-    :ListView.separated(padding:const EdgeInsets.all(16),itemCount:_items.length,separatorBuilder:(_,__)=>const Divider(color:Color(0xFF29292F)),itemBuilder:(c,i){
-      final item=_items[i];final value=item['content']??item['value']??item['name']??'MAX memory';
-      final type=item['type']??item['category']??'Memory';
-      return ListTile(leading:const Icon(Icons.memory,color:Color(0xFF60A5FA)),title:Text(value.toString()),subtitle:Text(type.toString(),style:const TextStyle(color:Colors.white38)),trailing:IconButton(icon:const Icon(Icons.delete_outline,color:Colors.white54),onPressed:()=>_forgetMemory(item)));
-    });
+  Widget _memoryView() {
+    if (_items.isEmpty) {
+      return const Center(
+        child: Text(
+          'No saved memories were returned by MAX.',
+          style: TextStyle(color: Colors.white54),
+        ),
+      );
+    }
 
-  Future<void> _forgetMemory(Map<String,dynamic> item)async{
-    final id=(item['id']??'').toString();if(id.isEmpty)return;
-    final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Forget this memory?'),content:Text((item['content']??'This saved memory').toString()),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Forget'))]));
-    if(confirmed!=true)return;
-    try{await _api.deleteMemory(id);if(mounted){setState(()=>_loading=true);await _load();}}
-    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'These memories are read from your MAX Account. This Android client currently has memory:read access only; adding or forgetting cloud memories requires memory:write.',
+          style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.45),
+        ),
+        const SizedBox(height: 12),
+        ..._items.map((item) {
+          final value = item['content'] ?? item['value'] ?? item['name'] ?? 'MAX memory';
+          final type = item['type'] ?? item['category'] ?? 'Memory';
+          return Column(
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.memory, color: Color(0xFF60A5FA)),
+                title: Text(value.toString()),
+                subtitle: Text(
+                  type.toString(),
+                  style: const TextStyle(color: Colors.white38),
+                ),
+              ),
+              const Divider(color: Color(0xFF29292F)),
+            ],
+          );
+        }),
+      ],
+    );
   }
 
   Widget _betaView(){
