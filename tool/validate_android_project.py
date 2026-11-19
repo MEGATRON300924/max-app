@@ -104,10 +104,21 @@ def main() -> None:
     if label_count == 0:
         application_tag = application_tag[:-1] + f' android:label="{EXPECTED_LABEL}">'
 
+    def add_application_attribute(tag: str, attribute: str) -> str:
+        if tag.rstrip().endswith("/>"):
+            return tag.rstrip()[:-2].rstrip() + f" {attribute} />"
+        return tag[:-1] + f" {attribute}>"
+
     if "android:allowBackup=" not in application_tag:
-        application_tag = application_tag[:-1] + ' android:allowBackup="false">'
+        application_tag = add_application_attribute(
+            application_tag,
+            'android:allowBackup="false"',
+        )
     if "android:usesCleartextTraffic=" not in application_tag:
-        application_tag = application_tag[:-1] + ' android:usesCleartextTraffic="false">'
+        application_tag = add_application_attribute(
+            application_tag,
+            'android:usesCleartextTraffic="false"',
+        )
 
     manifest_source = (
         manifest_source[:application_match.start()]
