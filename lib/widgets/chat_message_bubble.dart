@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -357,7 +356,7 @@ class ChatMessageBubble extends StatelessWidget {
     if (id == null) return null;
 
     final titleMatch = RegExp(
-      r'\\[([^\\]]+)\\]\\((?:https?://)?(?:www\\.)?(?:youtube\\.com/watch\\?v=|youtu\\.be/|youtube\\.com/shorts/)[A-Za-z0-9_-]{11}[^)]*\\)',
+      r'\[([^\]]+)\]\((?:https?://)?(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)[A-Za-z0-9_-]{11}[^)]*\)',
     ).firstMatch(text);
     final title = titleMatch?.group(1) ?? 'Watch on YouTube';
     final url = Uri.parse('https://www.youtube.com/watch?v=$id');
@@ -425,7 +424,7 @@ class ChatMessageBubble extends StatelessWidget {
 
   String? _youtubeVideoId(String text) {
     final match = RegExp(
-      r'(?:youtube\\.com/watch\\?v=|youtu\\.be/|youtube\\.com/shorts/)([A-Za-z0-9_-]{11})',
+      r'(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})',
     ).firstMatch(text);
     return match?.group(1);
   }
