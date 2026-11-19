@@ -109,19 +109,6 @@ class MaxApi {
     return _decode(response);
   }
 
-  Future<Map<String, dynamic>> botpressReply(
-    String message,
-    String conversationId,
-  ) async {
-    final result = await _request(
-      'POST',
-      AppConfig.webApiUri('/api/botpress-chat'),
-      includeWebOrigin: true,
-      body: {'message': message, 'conversationId': conversationId},
-    );
-    return _asMap(result, 'Botpress response');
-  }
-
   Future<Map<String, dynamic>> visionReply(
     String message,
     List<Map<String, String>> images,
@@ -354,13 +341,6 @@ class MaxApi {
     );
   }
 
-  Future<void> deleteMemory(String id) async {
-    await _request(
-      'DELETE',
-      AppConfig.backendUri('memories/${Uri.encodeComponent(id)}'),
-    );
-  }
-
   Future<List<Map<String, dynamic>>> memories() async {
     final result = await _request(
       'GET',
@@ -386,25 +366,6 @@ class MaxApi {
     );
   }
 
-  Future<Map<String, dynamic>> startConnectorConnect(
-    String providerPath,
-  ) async {
-    final result = await _request(
-      'GET',
-      AppConfig.authApiUri('/connected-accounts/$providerPath/connect'),
-    );
-    return _asMap(result, 'connector authorization');
-  }
-
-  Future<void> disconnectConnector(String id) async {
-    await _request(
-      'DELETE',
-      AppConfig.authApiUri(
-        '/connected-accounts/${Uri.encodeComponent(id)}',
-      ),
-    );
-  }
-
   Future<List<Map<String, dynamic>>> connectedAccounts() async {
     final result = await _request(
       'GET',
@@ -423,31 +384,9 @@ class MaxApi {
     return _asMap(result, 'MAX Auth profile');
   }
 
-  Future<Map<String, dynamic>> updateProfile(
-    Map<String, dynamic> changes,
-  ) async {
-    final result = await _request(
-      'PATCH',
-      AppConfig.authApiUri('/profile'),
-      body: changes,
-    );
-    return _asMap(result, 'updated MAX Auth profile');
-  }
-
   Future<Map<String, dynamic>> aiProfile() async {
     final result = await _request('GET', AppConfig.authApiUri('/profile/ai'));
     return _asMap(result, 'MAX AI personalization profile');
-  }
-
-  Future<Map<String, dynamic>> updateAiProfile(
-    Map<String, dynamic> changes,
-  ) async {
-    final result = await _request(
-      'PATCH',
-      AppConfig.authApiUri('/profile/ai'),
-      body: changes,
-    );
-    return _asMap(result, 'updated MAX AI personalization profile');
   }
 
   void dispose() => _client.close();
