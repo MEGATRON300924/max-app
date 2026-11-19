@@ -44,9 +44,9 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 - Image understanding, PDF page rendering and supported text/code attachments.
 - Generated images and files with native preview and share/save.
 - Native speech-to-text and ElevenLabs response playback.
-- MAX Auth connected services and AI personalisation profile.
+- MAX Auth profile and AI personalisation profile (read-only with current native OAuth grants).
 - MAX Home household overview and family-member display.
-- MAX Memory listing and forget action.
+- MAX Memory listing (read-only with current native OAuth grants).
 - Beta Tester Tools visibility for approved accounts.
 - Native settings for account profile, personalisation, appearance, voice and local notification preferences.
 
@@ -64,6 +64,10 @@ flutter analyze
 flutter test
 flutter build apk --release --dart-define=MAX_AI_ANDROID_CLIENT_ID=max_client_MK-upBUW5g5FTqiI
 ```
+
+## OAuth permissions and integration limits
+
+The native client currently requests the read scopes registered for it. The MAX Auth source reserves `profile:write` for the existing official webchat client, so profile/AI-profile editing is intentionally read-only here. Memory deletion requires `memory:write`, and connected-service status requires `connected-apps:read`; native connector connect/disconnect endpoints are not yet exposed for this OAuth client. The app does not bypass these controls or reuse the webchat client ID.
 
 ## Explicit integration limits
 
