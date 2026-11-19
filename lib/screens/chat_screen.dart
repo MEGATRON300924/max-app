@@ -784,7 +784,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     final imageUrls=<String>[];
     for(final message in _messages){
       for(final file in message.attachments){
-        final ext=(file.extension??'').toLowerCase();
+        final ext=(file.extension??file.name.split('.').last).toLowerCase();
         if(['jpg','jpeg','png','webp'].contains(ext)&&file.bytes!=null)images.add(file.bytes!);
       }
       for(final file in message.remoteAttachments){
