@@ -216,6 +216,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = MaxAuthService.instance.user;
+    final avatar = user?.picture;
+    final avatarUri = avatar == null ? null : Uri.tryParse(avatar);
+    final ImageProvider<Object>? avatarImage =
+        avatarUri != null && ['http', 'https'].contains(avatarUri.scheme)
+            ? NetworkImage(avatar!)
+            : null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -232,10 +238,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
                         backgroundColor: const Color(0xFF2563EB),
-                        backgroundImage: user?.picture == null
-                            ? null
-                            : NetworkImage(user!.picture!),
-                        child: user?.picture == null
+                        backgroundImage: avatarImage,
+                        child: avatarImage == null
                             ? const Icon(Icons.person_outline)
                             : null,
                       ),
