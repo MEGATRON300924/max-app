@@ -15,6 +15,7 @@ class ChatResponse {
     this.artifactName,
     this.confirmations = const [],
     this.connectionRequests = const [],
+    this.attachmentIds = const [],
   });
 
   final String text;
@@ -24,6 +25,7 @@ class ChatResponse {
   final String? artifactName;
   final List<Map<String, dynamic>> confirmations;
   final List<Map<String, dynamic>> connectionRequests;
+  final List<String> attachmentIds;
 }
 
 /// Coordinates the supported response paths without mixing transport logic
@@ -42,6 +44,7 @@ class ChatResponseService {
     required List<Map<String, dynamic>> history,
     void Function(String text)? onTextUpdate,
     void Function(Map<String, dynamic> metadata)? onMetadata,
+    bool persistAttachments = true,
   }) async {
     final prepared = attachments.isEmpty
         ? null
@@ -84,23 +87,58 @@ class ChatResponseService {
     }
 
     if (prepared != null && prepared.images.isNotEmpty) {
-      final result = await _api.visionReply(
-        prompt,
-        prepared.images,
-        prepared.fileContext,
-        history: history
-            .map((message) => {
-                  'role': message['role']?.toString() ?? 'user',
-                  'content': message['content']?.toString() ?? '',
-                })
-            .toList(),
-      );
-      return ChatResponse(
-        text: _normalizeReply(
-          result['reply'] ?? result['message'] ?? result['output'],
-        ),
-        provider: 'groq-vision',
-      );
+      final uploadedAttachmentIds = <String>[];
+      try {
+        if (persistAttachments) {
+          for (final file in attachments) {
+            final extension = (file.extension ?? '').toLowerCase();
+            final mimeType = switch (extension) {
+              'jpg' || 'jpeg' => 'image/jpeg',
+              'png' => 'image/png',
+              'webp' => 'image/webp',
+              _ => null,
+            };
+            if (mimeType == null || file.bytes == null) continue;
+
+            final uploaded = await _api.uploadImageAttachment(
+              conversationId: conversationId,
+              filename: file.name,
+              mimeType: mimeType,
+              bytes: file.bytes!,
+            );
+            final id = uploaded['id']?.toString() ?? '';
+            if (id.isNotEmpty) uploadedAttachmentIds.add(id);
+          }
+        }
+
+        final result = await _api.visionReply(
+          prompt,
+          prepared.images,
+          prepared.fileContext,
+          history: history
+              .map((message) => {
+                    'role': message['role']?.toString() ?? 'user',
+                    'content': message['content']?.toString() ?? '',
+                  })
+              .toList(),
+        );
+        return ChatResponse(
+          text: _normalizeReply(
+            result['reply'] ?? result['message'] ?? result['output'],
+          ),
+          provider: 'groq-vision',
+          attachmentIds: uploadedAttachmentIds,
+        );
+      } catch (_) {
+        for (final id in uploadedAttachmentIds) {
+          try {
+            await _api.deleteImageAttachment(conversationId, id);
+          } catch (_) {
+            // Keep the original failure; backend cleanup can be retried later.
+          }
+        }
+        rethrow;
+      }
     }
 
     final streamedText = StringBuffer();
