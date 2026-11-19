@@ -349,6 +349,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   Future<void> _send() async {
     final typed = _input.text.trim();
     if ((typed.isEmpty && _attachments.isEmpty) || _sending) return;
+    final selectedAttachments = List<PlatformFile>.from(_attachments);
 
     final saveHistory =
         await MaxPreferences.getBool('conversationHistory', fallback: true);
@@ -389,8 +390,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
     final conversationId = _conversationId!;
 
-    await MaxVoiceService.instance.stop();
-    final selectedAttachments = List<PlatformFile>.from(_attachments);
     final prompt = typed.isEmpty ? 'Please review the attached file(s).' : typed;
     final history = _messages
         .where((message) => message.text.trim().isNotEmpty)
@@ -444,6 +443,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     _toBottom();
 
     try {
+      await MaxVoiceService.instance.stop();
       final response = await _responseService.send(
         conversationId: conversationId,
         prompt: prompt,
@@ -487,7 +487,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         throw Exception('MAX returned an empty response.');
       }
 
-      if (saveHistory && response.provider != 'max-orchestrator') {
+      if (response.provider != 'max-orchestrator') {
         final savedUser = selectedAttachments.isEmpty
             ? prompt
             : '$prompt\n[Attachments: ${selectedAttachments.map((file) => file.name).join(', ')}]';
@@ -508,7 +508,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
           },
         ]);
         attachmentsLinked = response.attachmentIds.isNotEmpty;
-        await _refreshConversations();
+        if (saveHistory) await _refreshConversations();
       }
 
       if (mounted) setState(() {});
@@ -525,10 +525,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     } catch (error) {
       if (!attachmentsLinked) {
         for (final attachmentId in uploadedAttachmentIds) {
-        try {
-          await _api.deleteImageAttachment(conversationId, attachmentId);
-        } catch (_) {
-          // Preserve the original send error; temporary sessions are cleaned up later.
+          try {
+            await _api.deleteImageAttachment(conversationId, attachmentId);
+          } catch (_) {
+            // Preserve the original send error; temporary sessions are cleaned up later.
           }
         }
       }
