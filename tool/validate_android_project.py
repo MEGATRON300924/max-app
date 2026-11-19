@@ -8,6 +8,10 @@ import sys
 EXPECTED_APPLICATION_ID = "ng.name.maxai.max_chat"
 EXPECTED_REDIRECT_SCHEME = "ng.name.maxai.maxchat"
 EXPECTED_LABEL = "Max AI"
+REQUIRED_PERMISSIONS = (
+    "android.permission.INTERNET",
+    "android.permission.RECORD_AUDIO",
+)
 
 
 def fail(message: str) -> None:
@@ -68,15 +72,60 @@ def main() -> None:
         fail("Flutter did not generate AndroidManifest.xml.")
 
     manifest_source = manifest.read_text(encoding="utf-8")
-    manifest_source, count = re.subn(
+    for permission in REQUIRED_PERMISSIONS:
+        if permission not in manifest_source:
+            permission_tag = (
+                f'    <uses-permission android:name="{permission}" />\n'
+            )
+            manifest_source, count = re.subn(
+                r"(<application\b)",
+                permission_tag + r"\1",
+                manifest_source,
+                count=1,
+            )
+            if count != 1:
+                fail(f"Could not add required permission {permission}.")
+
+    application_match = re.search(
+        r"<application\b[^>]*>",
+        manifest_source,
+        flags=re.DOTALL,
+    )
+    if application_match is None:
+        fail("AndroidManifest.xml has no application element.")
+
+    application_tag = application_match.group(0)
+    application_tag, label_count = re.subn(
         r'android:label="[^"]+"',
         f'android:label="{EXPECTED_LABEL}"',
-        manifest_source,
+        application_tag,
         count=1,
     )
-    if count != 1:
-        fail("Could not set the Android launcher label.")
+    if label_count == 0:
+        application_tag = application_tag[:-1] + f' android:label="{EXPECTED_LABEL}">'
+
+    if "android:allowBackup=" not in application_tag:
+        application_tag = application_tag[:-1] + ' android:allowBackup="false">'
+    if "android:usesCleartextTraffic=" not in application_tag:
+        application_tag = application_tag[:-1] + ' android:usesCleartextTraffic="false">'
+
+    manifest_source = (
+        manifest_source[:application_match.start()]
+        + application_tag
+        + manifest_source[application_match.end():]
+    )
     manifest.write_text(manifest_source, encoding="utf-8")
+
+    for permission in REQUIRED_PERMISSIONS:
+        if manifest_source.count(permission) != 1:
+            fail(f"Android permission {permission} must appear exactly once.")
+
+    if 'android:label="Max AI"' not in application_tag:
+        fail("Android launcher label was not set to Max AI.")
+    if 'android:allowBackup="false"' not in application_tag:
+        fail("Android backup must be disabled for secure token storage.")
+    if 'android:usesCleartextTraffic="false"' not in application_tag:
+        fail("Cleartext network traffic must remain disabled.")
 
     activity = Path(
         "android/app/src/main/kotlin/ng/name/maxai/max_chat/MainActivity.kt"
@@ -84,7 +133,10 @@ def main() -> None:
     if not activity.is_file():
         fail("MainActivity is missing from the expected Kotlin package path.")
 
-    print("Android application ID, launcher label and AppAuth scheme validated.")
+    print(
+        "Android identity, AppAuth redirect, network/microphone permissions, "
+        "secure backup policy and launcher label validated."
+    )
 
 
 if __name__ == "__main__":
