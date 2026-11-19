@@ -229,6 +229,15 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.45),
         ),
         const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _openConnectionManager,
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text('Manage memory in MAX Chat'),
+          ),
+        ),
+        const SizedBox(height: 8),
         ..._items.map((item) {
           final value = item['content'] ?? item['value'] ?? item['name'] ?? 'MAX memory';
           final type = item['type'] ?? item['category'] ?? 'Memory';
