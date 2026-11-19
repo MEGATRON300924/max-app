@@ -102,7 +102,15 @@ def main() -> None:
         count=1,
     )
     if label_count == 0:
-        application_tag = application_tag[:-1] + f' android:label="{EXPECTED_LABEL}">'
+        if application_tag.rstrip().endswith("/>"):
+            application_tag = (
+                application_tag.rstrip()[:-2].rstrip()
+                + f' android:label="{EXPECTED_LABEL}" />'
+            )
+        else:
+            application_tag = (
+                application_tag[:-1] + f' android:label="{EXPECTED_LABEL}">'
+            )
 
     def add_application_attribute(tag: str, attribute: str) -> str:
         if tag.rstrip().endswith("/>"):
