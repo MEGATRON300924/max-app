@@ -22,36 +22,41 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: "3.24.5"
           cache: true
       - name: Generate Android platform
-        run: flutter create --platforms=android --org ng.name.maxai --project-name max_chat .
-      - name: Configure Android identity and OAuth callback
+        run: flutter create --platforms=android --org ng.name.maxai --project-name max_ai .
+      - name: Configure MAX Auth redirect scheme
+        shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+          candidates = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
+          build_file = next((p for p in candidates if p.exists()), None)
+          if build_file is None:
+              raise SystemExit("Android app Gradle file was not generated")
+          source = build_file.read_text()
+          if "appAuthRedirectScheme" not in source:
+              if build_file.suffix == ".kts":
+                  replacement = 'defaultConfig {\\n        manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"'
+              else:
+                  replacement = 'defaultConfig {\\n        manifestPlaceholders += [appAuthRedirectScheme: "ng.name.maxai.maxchat"]'
+              source, count = re.subn(r"defaultConfig\\s*\\{", replacement, source, count=1)
+              if count != 1:
+                  raise SystemExit("Could not locate defaultConfig block")
+              build_file.write_text(source)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
-          if manifest.exists():
-              s = manifest.read_text()
-              s = s.replace('android:label="max_chat"', 'android:label="Max AI"')
-              manifest.write_text(s)
-          groovy = Path("android/app/build.gradle")
-          kotlin = Path("android/app/build.gradle.kts")
-          if groovy.exists():
-              s = groovy.read_text()
-              s = s.replace('defaultConfig {', 'defaultConfig {' + chr(10) + '        applicationId "ng.name.maxai.max_chat"' + chr(10) + '        manifestPlaceholders = [appAuthRedirectScheme: "ng.name.maxai.maxchat"]', 1)
-              groovy.write_text(s)
-          elif kotlin.exists():
-              s = kotlin.read_text()
-              s = s.replace('defaultConfig {', 'defaultConfig {' + chr(10) + '        applicationId = "ng.name.maxai.max_chat"' + chr(10) + '        manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"', 1)
-              kotlin.write_text(s)
+          if not manifest.exists():
+              raise SystemExit("Android manifest was not generated")
+          source = manifest.read_text().replace('android:label="max_ai"', 'android:label="Max AI"')
+          manifest.write_text(source)
           PY
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
       - name: Build release APK
-        run: flutter build apk --release --dart-define=MAX_AI_ANDROID_CLIENT_ID=${{ secrets.MAX_AI_ANDROID_CLIENT_ID || 'max_client_MK-upBUW5g5FTqiI' }}
+        run: flutter build apk --release
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
