@@ -33,6 +33,8 @@ class ChatResponseService {
 
   final MaxApi _api;
 
+  String normalizeReply(dynamic value) => _normalizeReply(value);
+
   Future<ChatResponse> send({
     required String conversationId,
     required String prompt,
