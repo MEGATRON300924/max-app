@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -10,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../models/chat_message.dart';
 import '../services/max_api.dart';
+import '../services/chat_response_service.dart';
 import '../services/voice_service.dart';
 import '../services/attachment_service.dart';
 import '../services/preferences_service.dart';
@@ -23,6 +23,7 @@ class ChatScreen extends StatefulWidget{
 }
 class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateMixin{
   final _api=MaxApi(),_input=TextEditingController(),_scroll=ScrollController(),_uuid=const Uuid();
+  late final ChatResponseService _responseService = ChatResponseService(api: _api);
   final _speech=SpeechToText();
   late final AnimationController _orbController;
   Timer? _welcomeTimer;
@@ -72,88 +73,167 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     try{final picked=await MaxAttachmentService.pick();if(!mounted||picked.isEmpty)return;setState(()=>_attachments.addAll(picked));}
     catch(e){if(mounted)setState(()=>_error=e.toString());}
   }
-  Future<void> _send()async{
-    final typed=_input.text.trim();
-    if((typed.isEmpty&&_attachments.isEmpty)||_sending)return;
-    final saveHistory=await MaxPreferences.getBool('conversationHistory',fallback:true);
-    if(saveHistory&&!_conversations.any((item)=>item['id']?.toString()==_conversationId)){
-      try{final created=await _api.createConversation();_conversationId=created['id']?.toString();await _refreshConversations();}
-      catch(e){if(mounted)setState(()=>_error=e.toString());return;}
-    }
-    final id=_conversationId;if(id==null)return;
-    await MaxVoiceService.instance.stop();
-    final selected=List<PlatformFile>.from(_attachments);
-    final text=typed.isEmpty?'Please review the attached file(s).':typed;
-    final history=_messages.where((m)=>m.text.trim().isNotEmpty).toList().reversed.take(8).toList().reversed
-      .map((m)=>{'role':m.role,'content':m.text.length>2500?m.text.substring(0,2500):m.text}).toList();
-    final userId=_uuid.v4(),assistantId=_uuid.v4();
-    final showDuration=RegExp(r'\b(create|generate|build|code|debug|fix|search|crawl|check|turn off|turn on|rename|convert|export|research)\b',caseSensitive:false).hasMatch(text);
-    final answer=ChatMessage('assistant','',id:assistantId,showDuration:showDuration);
-    setState((){_messages.add(ChatMessage('user',text,id:userId,attachments:selected));_messages.add(answer);_attachments.clear();_input.clear();_sending=true;_error=null;_taskElapsedSeconds=0;});
-    _taskTimer?.cancel();
-    _taskTimer=Timer.periodic(const Duration(seconds:1),(_){if(mounted&&_sending)setState(()=>_taskElapsedSeconds++);});
-    _toBottom();
-    try{
-      final prepared=selected.isEmpty?null:await MaxAttachmentService.prepare(selected);
-      final combinedPrompt=prepared!=null&&prepared.fileContext.isNotEmpty?'$text\n\n[Attached files supplied by the user]\n${prepared.fileContext}':text;
-      final prompt=combinedPrompt.substring(0,combinedPrompt.length>10000?10000:combinedPrompt.length);
-      Map<String,dynamic> result;
-      String provider='botpress';
-      if(_isImageGenerationRequest(text)){
-        result=await _api.generateImage(text);provider='image-generator';
-        final encoded=result['base64']?.toString()??'';
-        if(encoded.isEmpty)throw Exception('MAX returned no image data.');
-        answer.artifactBytes=base64Decode(encoded);answer.artifactMime=(result['mime']??'image/png').toString();answer.artifactName=(result['filename']??'max-generated-image.png').toString();
-        answer.text="Here's the image I created for you.";
-      }else if(_isFileGenerationRequest(text)){
-        result=await _api.generateFile(text);provider='file-generator';
-        final encoded=result['base64']?.toString()??'';
-        if(encoded.isEmpty)throw Exception('MAX returned no downloadable file data.');
-        answer.artifactBytes=base64Decode(encoded);answer.artifactMime=(result['mime']??'application/octet-stream').toString();answer.artifactName=(result['filename']??'max-generated-file').toString();
-        answer.text="I've created **${answer.artifactName}**. Preview or save it below.";
-      }else if(prepared!=null&&prepared.images.isNotEmpty){
-        result=await _api.visionReply(text,prepared.images,prepared.fileContext,history:history);provider='groq-vision';
-        answer.text=_normalizeReply(result['reply']??result['message']??result['output']);
-      }else{
-        // Use the authenticated MAX backend orchestrator for ordinary conversation,
-        // MAX Home, GitHub, YouTube, and connected-service tool execution.
-        provider='max-orchestrator';
-        final streamed=<String>[];
-        await for(final delta in _api.sendMessage(id,prompt,onCompleted:(metadata){
-          final raw=metadata['confirmations'];
-          if(raw is List){
-            answer.confirmations=raw.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-            final links=metadata['connections'];
-            if(links is List){
-              answer.connectionRequests=links.whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
-            }
-            if(mounted)setState((){});
-          }
-        })){
-          streamed.add(delta);
-          answer.text=streamed.join();
-          if(mounted)setState((){});
-          _toBottom();
-        }
-        result={'provider':provider};
+  Future<void> _send() async {
+    final typed = _input.text.trim();
+    if ((typed.isEmpty && _attachments.isEmpty) || _sending) return;
+
+    final saveHistory =
+        await MaxPreferences.getBool('conversationHistory', fallback: true);
+    if (saveHistory &&
+        !_conversations.any((item) => item['id']?.toString() == _conversationId)) {
+      try {
+        final created = await _api.createConversation();
+        _conversationId = created['id']?.toString();
+        await _refreshConversations();
+      } catch (error) {
+        if (mounted) setState(() => _error = error.toString());
+        return;
       }
-      if(answer.text.trim().isEmpty)throw Exception('MAX returned an empty response.');
-      // The backend stream persists its own messages and tool metadata.
-      if(saveHistory&&provider!='max-orchestrator'){
-        final savedUser=selected.isEmpty?text:'$text\n[Attachments: ${selected.map((f)=>f.name).join(', ')}]';
-        await _api.recordMessages(id,[
-          {'id':userId,'role':'user','content':savedUser,'provider':provider},
-          {'id':assistantId,'role':'assistant','content':answer.text,'provider':result['provider']??provider},
+    }
+
+    final conversationId = _conversationId;
+    if (conversationId == null) return;
+
+    await MaxVoiceService.instance.stop();
+    final selectedAttachments = List<PlatformFile>.from(_attachments);
+    final prompt = typed.isEmpty ? 'Please review the attached file(s).' : typed;
+    final history = _messages
+        .where((message) => message.text.trim().isNotEmpty)
+        .toList()
+        .reversed
+        .take(8)
+        .toList()
+        .reversed
+        .map((message) => {
+              'role': message.role,
+              'content': message.text.length > 2500
+                  ? message.text.substring(0, 2500)
+                  : message.text,
+            })
+        .toList();
+
+    final userMessageId = _uuid.v4();
+    final assistantMessageId = _uuid.v4();
+    final showDuration = RegExp(
+      r'\\b(create|generate|build|code|debug|fix|search|crawl|check|turn off|turn on|rename|convert|export|research)\\b',
+      caseSensitive: false,
+    ).hasMatch(prompt);
+    final answer = ChatMessage(
+      'assistant',
+      '',
+      id: assistantMessageId,
+      showDuration: showDuration,
+    );
+
+    setState(() {
+      _messages.add(ChatMessage(
+        'user',
+        prompt,
+        id: userMessageId,
+        attachments: selectedAttachments,
+      ));
+      _messages.add(answer);
+      _attachments.clear();
+      _input.clear();
+      _sending = true;
+      _error = null;
+      _taskElapsedSeconds = 0;
+    });
+
+    _taskTimer?.cancel();
+    _taskTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _sending) setState(() => _taskElapsedSeconds++);
+    });
+    _toBottom();
+
+    try {
+      final response = await _responseService.send(
+        conversationId: conversationId,
+        prompt: prompt,
+        attachments: selectedAttachments,
+        history: history,
+        onTextUpdate: (text) {
+          answer.text = text;
+          if (mounted) setState(() {});
+          _toBottom();
+        },
+        onMetadata: (metadata) {
+          final confirmations = metadata['confirmations'];
+          if (confirmations is List) {
+            answer.confirmations = confirmations
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList();
+          }
+          final connections = metadata['connections'];
+          if (connections is List) {
+            answer.connectionRequests = connections
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList();
+          }
+          if (mounted) setState(() {});
+        },
+      );
+
+      answer
+        ..text = response.text
+        ..artifactBytes = response.artifactBytes
+        ..artifactMime = response.artifactMime
+        ..artifactName = response.artifactName
+        ..confirmations = response.confirmations
+        ..connectionRequests = response.connectionRequests;
+
+      if (answer.text.trim().isEmpty && !answer.hasArtifact) {
+        throw Exception('MAX returned an empty response.');
+      }
+
+      if (saveHistory && response.provider != 'max-orchestrator') {
+        final savedUser = selectedAttachments.isEmpty
+            ? prompt
+            : '$prompt\\n[Attachments: ${selectedAttachments.map((file) => file.name).join(', ')}]';
+        await _api.recordMessages(conversationId, [
+          {
+            'id': userMessageId,
+            'role': 'user',
+            'content': savedUser,
+            'provider': response.provider,
+          },
+          {
+            'id': assistantMessageId,
+            'role': 'assistant',
+            'content': answer.text,
+            'provider': response.provider,
+          },
         ]);
         await _refreshConversations();
       }
-      if(mounted)setState((){});
-      if((await MaxPreferences.getBool('voiceResponses',fallback:false))&&answer.text.trim().isNotEmpty){
-        final voice=await MaxPreferences.getString('voiceName',fallback:'voice2');
-        unawaited(MaxVoiceService.instance.speak(answer.text,voice:voice).catchError((_){}));
+
+      if (mounted) setState(() {});
+      if ((await MaxPreferences.getBool('voiceResponses', fallback: false)) &&
+          answer.text.trim().isNotEmpty) {
+        final voice =
+            await MaxPreferences.getString('voiceName', fallback: 'voice2');
+        unawaited(
+          MaxVoiceService.instance
+              .speak(answer.text, voice: voice)
+              .catchError((_) {}),
+        );
       }
-    }catch(e){if(mounted)setState((){_error=e.toString();answer.text='I couldn’t complete that request. Please try again.';_attachments.addAll(selected);});}
-    finally{answer.elapsedSeconds=_taskElapsedSeconds;_taskTimer?.cancel();_taskTimer=null;if(mounted)setState(()=>_sending=false);}
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error.toString();
+          answer.text = 'I couldn’t complete that request. Please try again.';
+          _attachments.addAll(selectedAttachments);
+        });
+      }
+    } finally {
+      answer.elapsedSeconds = _taskElapsedSeconds;
+      _taskTimer?.cancel();
+      _taskTimer = null;
+      if (mounted) setState(() => _sending = false);
+    }
   }
   Future<void> _openConnection(Map<String,dynamic> request)async{
     final raw=request['authorizationUrl']?.toString()??'';
@@ -405,8 +485,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       child:isUser?Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(m.text,style:const TextStyle(fontSize:15,height:1.45)),if(m.attachments.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Wrap(spacing:7,runSpacing:7,children:m.attachments.map((file){final ext=(file.extension??'').toLowerCase();final isImage=['jpg','jpeg','png','webp'].contains(ext);return isImage&&file.bytes!=null?ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.memory(file.bytes!,width:132,height:104,fit:BoxFit.cover)):Chip(visualDensity:VisualDensity.compact,label:Text(file.name,style:const TextStyle(fontSize:10)),avatar:Icon(ext=='pdf'?Icons.picture_as_pdf:Icons.attach_file,size:13));}).toList()))]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[if(m.text.isEmpty&&isCurrentTask)_typingIndicator() else if(m.text.isNotEmpty)MarkdownBody(data:m.text,selectable:true,styleSheet:MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(p:const TextStyle(fontSize:15,height:1.55,color:Color(0xFFE5E7EB)),codeblockDecoration:BoxDecoration(color:const Color(0xFF17171B),borderRadius:BorderRadius.circular(12)))),if(isCurrentTask&&m.text.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:_typingIndicator()),if(m.showDuration&&m.elapsedSeconds!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text('Worked for ${(m.elapsedSeconds!~/60).toString().padLeft(2,'0')}:${(m.elapsedSeconds!%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white38,fontSize:10))),if(_youtubePreviewCard(m.text)!=null)_youtubePreviewCard(m.text)!,if(m.artifactBytes!=null)_artifactCard(m),...m.confirmations.map((action)=>_confirmationCard(m,action)),...m.connectionRequests.map((request)=>_connectionCard(m,request))]),
     )));
   }
-  bool _isImageGenerationRequest(String value)=>RegExp(r'\b(generate|create|make|draw|design|illustrate|render)\b',caseSensitive:false).hasMatch(value)&&RegExp(r'\b(image|picture|photo|illustration|artwork|wallpaper|logo|poster|thumbnail|visual)\b',caseSensitive:false).hasMatch(value);
-  bool _isFileGenerationRequest(String value)=>RegExp(r'\b(create|make|generate|build|package|export|write)\b',caseSensitive:false).hasMatch(value)&&RegExp(r'\b(file|files|pdf|docx|word document|xlsx|excel|spreadsheet|csv|html file|json file|text file)\b',caseSensitive:false).hasMatch(value);
   Widget _artifactCard(ChatMessage message){
     final image=(message.artifactMime??'').startsWith('image/');
     return Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFF17171B),borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF303038))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
