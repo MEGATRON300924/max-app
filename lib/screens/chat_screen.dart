@@ -600,7 +600,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   void _toBottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(_scroll.hasClients)_scroll.animateTo(_scroll.position.maxScrollExtent,duration:const Duration(milliseconds:180),curve:Curves.easeOut);});
   @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();_conversationSearch.dispose();super.dispose();}
   @override Widget build(BuildContext context){
-    final user=MaxAuthService.instance.user;
     return Scaffold(
       appBar:AppBar(leading:Builder(builder:(c)=>IconButton(onPressed:()=>Scaffold.of(c).openDrawer(),icon:const Icon(Icons.menu))),centerTitle:true,
         title:Row(mainAxisSize:MainAxisSize.min,children:[_animatedOrb(25),const SizedBox(width:8),const Text('MAX AI',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16))]),
@@ -699,7 +698,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       }
       if(message.artifactBytes!=null&&(message.artifactMime??'').startsWith('image/'))images.add(message.artifactBytes!);
     }
-    Navigator.pop(c);
     Navigator.push(c,MaterialPageRoute(builder:(_)=>WorkspaceScreen(section:section,images:images,imageUrls:imageUrls)));
   }
 }
