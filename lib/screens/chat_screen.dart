@@ -77,7 +77,8 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     try{final data=await _api.conversation(id);final raw=data['messages']??[];_messages
       ..clear()
       ..addAll(raw is List?raw.whereType<Map>().map((m)=>ChatMessage((m['role']??'assistant').toString(),(m['content']??'').toString(),id:m['id']?.toString())):[]);
-      _conversationId=id;_temporaryConversation=false;await MaxPreferences.set('temporaryConversationId','');_error=null;
+      if (_temporaryConversation) await _deleteCurrentTemporaryConversation();
+      _conversationId=id;_temporaryConversation=false;_error=null;
     }catch(e){_error=e.toString();}
     if(mounted)setState(()=>_loading=false);
   }
@@ -174,24 +175,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _deleteTemporaryConversation() async {
-    final storedId = await MaxPreferences.getString(
-      'temporaryConversationId',
-      fallback: '',
-    );
-    final id = _conversationId ?? storedId;
-    if (id.isNotEmpty) {
-      try {
-        await _api.deleteConversation(id);
-      } catch (_) {
-        // Best-effort cleanup; the next app launch retries using the stored ID.
-      }
-    }
-    await _untrackTemporaryConversation(_conversationId ?? '');
-    _conversationId = null;
-    _temporaryConversation = false;
-  }
-
   Future<void> _handleSettingsReturned() async {
     final betaEnabled =
         await MaxPreferences.getBool('betaFeatures', fallback: false);
@@ -201,8 +184,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     setState(() => _betaFeatures = betaEnabled);
 
     if (historyEnabled && _temporaryConversation) {
+      if (_conversationId != null) {
+        await _untrackTemporaryConversation(_conversationId!);
+      }
       _temporaryConversation = false;
-      await MaxPreferences.set('temporaryConversationId', '');
       await _refreshConversations();
       if (mounted) setState(() {});
     } else if (!historyEnabled && !_temporaryConversation) {
@@ -212,8 +197,9 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
   Future<void> _signOut() async {
     if (_temporaryConversation) {
-      await _deleteTemporaryConversation();
+      await _deleteCurrentTemporaryConversation();
     }
+    await _cleanupTemporaryConversations();
     await widget.onSignOut();
   }
 
@@ -344,8 +330,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       _temporaryConversation = true;
     } else if (saveHistory && _temporaryConversation) {
       // Turning history back on promotes the current temporary session.
+      if (_conversationId != null) {
+        await _untrackTemporaryConversation(_conversationId!);
+      }
       _temporaryConversation = false;
-      await MaxPreferences.set('temporaryConversationId', '');
       await _refreshConversations();
     }
 
