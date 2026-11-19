@@ -166,7 +166,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     final avatar = _avatarUrl.text.trim();
-    if (avatar.isNotEmpty && Uri.tryParse(avatar)?.hasAbsolutePath != true) {
+    final avatarUri = Uri.tryParse(avatar);
+    if (avatar.isNotEmpty &&
+        (avatarUri == null ||
+            !avatarUri.hasScheme ||
+            !['https', 'http'].contains(avatarUri.scheme))) {
       _showMessage('Enter a valid avatar URL.');
       return;
     }
