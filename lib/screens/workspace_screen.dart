@@ -24,7 +24,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   final Map<String,List<Map<String,dynamic>>> _members={};
   static const _providers=[
     {'id':'github','name':'GitHub','description':'Repositories and development workflows','path':'github'},
-    {'id':'google/calendar','name':'Google Calendar','description':'Calendar and events','path':'google/calendar'},
+    {'id':'google','name':'Google','description':'Calendar, Drive, Gmail and other Google services','path':'google'},
     {'id':'youtube_music','name':'YouTube Music','description':'Music and playlists','path':'google/youtube-music'},
     {'id':'discord','name':'Discord','description':'Communities and messages','path':'discord'},
     {'id':'microsoft','name':'Microsoft','description':'Microsoft 365 services','path':'microsoft'},
@@ -171,7 +171,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     if (needsReauth) ...[
                       const SizedBox(height: 4),
                       const Text(
-                        'Provider authorisation is no longer valid.',
+                        (account?['statusReason'] == 'refresh_token_missing'
+                            ? 'Refresh permission is missing.'
+                            : 'Provider authorisation is no longer valid.'),
                         textAlign: TextAlign.end,
                         style: TextStyle(color: Colors.white38, fontSize: 10),
                       ),
