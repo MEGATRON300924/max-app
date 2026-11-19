@@ -91,7 +91,7 @@ class ChatResponseService {
       try {
         if (persistAttachments) {
           for (final file in attachments) {
-            final extension = (file.extension ?? '').toLowerCase();
+            final extension = (file.extension ?? file.name.split('.').last).toLowerCase();
             final mimeType = switch (extension) {
               'jpg' || 'jpeg' => 'image/jpeg',
               'png' => 'image/png',
