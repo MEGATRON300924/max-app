@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -326,6 +327,111 @@ class MaxApi {
       body: {'prompt': prompt},
     );
     return _asMap(result, 'generated image');
+  }
+
+
+  Future<Map<String, dynamic>> uploadImageAttachment({
+    required String conversationId,
+    required String filename,
+    required String mimeType,
+    required Uint8List bytes,
+  }) async {
+    if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
+      throw const MaxApiException('Images must be between 1 byte and 10 MB.');
+    }
+
+    final encodedConversationId = Uri.encodeComponent(conversationId);
+    final signed = _asMap(
+      await _request(
+        'POST',
+        AppConfig.backendUri(
+          'conversations/$encodedConversationId/attachments/sign',
+        ),
+        body: {
+          'filename': filename,
+          'mimeType': mimeType,
+          'sizeBytes': bytes.length,
+        },
+      ),
+      'image upload signature',
+    );
+
+    final cloudName = signed['cloudName']?.toString() ?? '';
+    final apiKey = signed['apiKey']?.toString() ?? '';
+    final timestamp = signed['timestamp']?.toString() ?? '';
+    final signature = signed['signature']?.toString() ?? '';
+    final publicId = signed['publicId']?.toString() ?? '';
+    final uploadType = signed['type']?.toString() ?? 'authenticated';
+    final attachmentId = signed['attachmentId']?.toString() ?? '';
+
+    if ([cloudName, apiKey, timestamp, signature, publicId, attachmentId]
+        .any((value) => value.isEmpty)) {
+      throw const MaxApiException('MAX returned an incomplete image upload signature.');
+    }
+
+    final uploadUri = Uri.https(
+      'api.cloudinary.com',
+      '/v1_1/$cloudName/image/upload',
+    );
+    final uploadRequest = http.MultipartRequest('POST', uploadUri)
+      ..fields.addAll({
+        'api_key': apiKey,
+        'timestamp': timestamp,
+        'signature': signature,
+        'public_id': publicId,
+        'type': uploadType,
+      })
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename,
+        ),
+      );
+
+    final streamed = await _client
+        .send(uploadRequest)
+        .timeout(const Duration(seconds: 45));
+    final uploadResponse = await http.Response.fromStream(streamed)
+        .timeout(const Duration(seconds: 45));
+    final cloudinary = _asMap(
+      _decode(uploadResponse),
+      'Cloudinary image upload',
+    );
+
+    final uploadedPublicId = cloudinary['public_id']?.toString() ?? '';
+    final version = int.tryParse(cloudinary['version']?.toString() ?? '');
+    final uploadSignature = cloudinary['signature']?.toString() ?? '';
+    if (uploadedPublicId != publicId || version == null || uploadSignature.isEmpty) {
+      throw const MaxApiException('Cloudinary returned incomplete image metadata.');
+    }
+
+    final completed = await _request(
+      'POST',
+      AppConfig.backendUri(
+        'conversations/$encodedConversationId/attachments/complete',
+      ),
+      body: {
+        'attachmentId': attachmentId,
+        'filename': filename,
+        'publicId': uploadedPublicId,
+        'version': version,
+        'signature': uploadSignature,
+      },
+    );
+    return _asMap(completed, 'completed image attachment');
+  }
+
+  Future<void> deleteImageAttachment(
+    String conversationId,
+    String attachmentId,
+  ) async {
+    await _request(
+      'DELETE',
+      AppConfig.backendUri(
+        'conversations/${Uri.encodeComponent(conversationId)}/attachments/${Uri.encodeComponent(attachmentId)}',
+      ),
+    );
   }
 
   Future<void> recordMessages(
