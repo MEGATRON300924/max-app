@@ -560,9 +560,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     }
   }
   Future<void> _verifyConnectionAndContinue(
-    ChatMessage message,
+    ChatMessage _,
     Map<String, dynamic> request,
   ) async {
+    final provider = (request['name'] ?? request['provider'] ?? 'this service').toString();
     final opened = await launchUrl(
       Uri.parse('https://chat.max-ai.name.ng'),
       mode: LaunchMode.externalApplication,
@@ -570,7 +571,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     if (!mounted) return;
     setState(() {
       _error = opened
-          ? 'Finish connecting this service in MAX Chat. Native connector verification is not enabled for this OAuth client yet.'
+          ? 'Finish connecting $provider in MAX Chat. Native connector verification is not enabled for this OAuth client yet.'
           : 'Could not open MAX Chat to finish this connection.';
     });
   }
