@@ -545,20 +545,25 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if (mounted) setState(() => _sending = false);
     }
   }
-  Future<void> _openConnection(Map<String,dynamic> request)async{
-    final raw=request['authorizationUrl']?.toString()??'';
-    final uri=Uri.tryParse(raw);
-    if(uri==null||!uri.hasScheme){
-      if(mounted)setState(()=>_error='MAX Auth did not return a valid connection link.');
+  Future<void> _openConnection(Map<String, dynamic> request) async {
+    final rawUrl = request['authorizationUrl']?.toString() ?? '';
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      if (mounted) {
+        setState(() => _error = 'MAX returned an invalid connection link.');
+      }
       return;
     }
-    try{
-      final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
-      if(!opened&&mounted)setState(()=>_error='MAX could not open the MAX Auth connection page.');
-    }catch(e){
-      if(mounted)setState(()=>_error='MAX could not open the connection page. ${e.toString().replaceFirst('Exception: ','')}');
+
+    final opened = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      setState(() => _error = 'Could not open the service connection page.');
     }
   }
+
   Future<void> _verifyConnectionAndContinue(
     ChatMessage _,
     Map<String, dynamic> request,
