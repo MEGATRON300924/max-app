@@ -1,156 +1,429 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../config/app_config.dart';
 import 'auth_service.dart';
 
+class MaxApiException implements Exception {
+  const MaxApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+class _SseEvent {
+  const _SseEvent(this.name, this.data);
+
+  final String name;
+  final String data;
+}
+
+/// Authenticated API boundary for MAX Backend, MAX Auth and MAX web routes.
+///
+/// UI code should call named methods here rather than constructing endpoints
+/// or authorization headers itself.
 class MaxApi {
   MaxApi({MaxAuthService? auth}) : _auth = auth ?? MaxAuthService.instance;
+
   final MaxAuthService _auth;
   final http.Client _client = http.Client();
 
-  Future<Map<String,String>> _headers() async => {
-    'Accept':'application/json','Content-Type':'application/json',
-    'Authorization':'Bearer ${await _auth.requireAccessToken()}',
-  };
+  Future<Map<String, String>> _headers({bool includeWebOrigin = false}) async {
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ${await _auth.requireAccessToken()}',
+      if (includeWebOrigin) 'Origin': AppConfig.webBase,
+    };
+  }
 
   dynamic _decode(http.Response response) {
-    dynamic data;
-    try { data = jsonDecode(utf8.decode(response.bodyBytes)); } catch (_) { data = <String,dynamic>{}; }
+    dynamic payload;
+    if (response.bodyBytes.isEmpty) {
+      payload = <String, dynamic>{};
+    } else {
+      try {
+        payload = jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        payload = <String, dynamic>{};
+      }
+    }
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = data is Map ? ((data['error'] is Map ? data['error']['message'] : data['error']) ?? data['message']) : null;
-      throw Exception(message?.toString() ?? 'MAX request failed (${response.statusCode}).');
+      final message = payload is Map
+          ? ((payload['error'] is Map
+                  ? payload['error']['message']
+                  : payload['error']) ??
+              payload['message'])
+          : null;
+      throw MaxApiException(
+        message?.toString() ??
+            'MAX request failed (${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
     }
-    return data is Map && data['data'] != null ? data['data'] : data;
+
+    if (payload is Map && payload.containsKey('data')) {
+      return payload['data'];
+    }
+    return payload;
   }
 
-  Future<Map<String,dynamic>> botpressReply(String message,String conversationId) async {
-    final response=await _client.post(Uri.parse('${AppConfig.webBase}/api/botpress-chat'),
-      headers:{...await _headers(),'Origin':AppConfig.webBase},
-      body:jsonEncode({'message':message,'conversationId':conversationId}));
-    return Map<String,dynamic>.from(_decode(response) as Map);
+  Map<String, dynamic> _asMap(dynamic value, String operation) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    throw MaxApiException('MAX returned an invalid response for $operation.');
   }
 
-  Future<Map<String,dynamic>> visionReply(String message,List<Map<String,String>> images,String fileContext,{List<Map<String,String>> history=const []}) async {
-    final response=await _client.post(Uri.parse('${AppConfig.webBase}/api/vision-chat'),
-      headers:{...await _headers(),'Origin':AppConfig.webBase},
-      body:jsonEncode({'message':message,'images':images,'fileContext':fileContext,'history':history}));
-    return Map<String,dynamic>.from(_decode(response) as Map);
+  List<Map<String, dynamic>> _asMapList(dynamic value, String key) {
+    final list = value is List
+        ? value
+        : value is Map && value[key] is List
+            ? value[key] as List
+            : const <dynamic>[];
+    return list
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
   }
 
-  Future<List<Map<String,dynamic>>> conversations() async {
-    final r = await _client.get(Uri.parse('${AppConfig.backendBase}/conversations'),headers:await _headers());
-    final d = _decode(r); final list = d is List ? d : (d['conversations'] as List? ?? const []);
-    return list.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
+  Future<dynamic> _request(
+    String method,
+    Uri uri, {
+    Map<String, dynamic>? body,
+    bool includeWebOrigin = false,
+  }) async {
+    final request = http.Request(method, uri)
+      ..headers.addAll(await _headers(includeWebOrigin: includeWebOrigin));
+    if (body != null) request.body = jsonEncode(body);
+
+    final streamed = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 30));
+    final response = await http.Response.fromStream(streamed)
+        .timeout(const Duration(seconds: 45));
+    return _decode(response);
   }
 
-  Future<Map<String,dynamic>> createConversation() async {
-    final r = await _client.post(Uri.parse('${AppConfig.backendBase}/conversations'),headers:await _headers(),body:jsonEncode({'title':'New chat'}));
-    return Map<String,dynamic>.from(_decode(r) as Map);
+  Future<Map<String, dynamic>> botpressReply(
+    String message,
+    String conversationId,
+  ) async {
+    final result = await _request(
+      'POST',
+      AppConfig.webApiUri('/api/botpress-chat'),
+      includeWebOrigin: true,
+      body: {'message': message, 'conversationId': conversationId},
+    );
+    return _asMap(result, 'Botpress response');
   }
 
-  Future<Map<String,dynamic>> conversation(String id) async {
-    final r = await _client.get(Uri.parse('${AppConfig.backendBase}/conversations/$id'),headers:await _headers());
-    return Map<String,dynamic>.from(_decode(r) as Map);
+  Future<Map<String, dynamic>> visionReply(
+    String message,
+    List<Map<String, String>> images,
+    String fileContext, {
+    List<Map<String, String>> history = const [],
+  }) async {
+    final result = await _request(
+      'POST',
+      AppConfig.webApiUri('/api/vision-chat'),
+      includeWebOrigin: true,
+      body: {
+        'message': message,
+        'images': images,
+        'fileContext': fileContext,
+        'history': history,
+      },
+    );
+    return _asMap(result, 'vision response');
   }
 
-  Stream<String> sendMessage(String id,String content,{void Function(Map<String,dynamic>)? onCompleted}) async* {
-    final request = http.Request('POST',Uri.parse('${AppConfig.backendBase}/conversations/$id/messages/stream'));
+  Future<List<Map<String, dynamic>>> conversations() async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('conversations'),
+    );
+    return _asMapList(result, 'conversations');
+  }
+
+  Future<Map<String, dynamic>> createConversation() async {
+    final result = await _request(
+      'POST',
+      AppConfig.backendUri('conversations'),
+      body: {'title': 'New chat'},
+    );
+    return _asMap(result, 'new conversation');
+  }
+
+  Future<Map<String, dynamic>> conversation(String id) async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('conversations/${Uri.encodeComponent(id)}'),
+    );
+    return _asMap(result, 'conversation');
+  }
+
+  Stream<String> sendMessage(
+    String conversationId,
+    String content, {
+    void Function(Map<String, dynamic>)? onCompleted,
+  }) async* {
+    final request = http.Request(
+      'POST',
+      AppConfig.backendUri(
+        'conversations/${Uri.encodeComponent(conversationId)}/messages/stream',
+      ),
+    );
     request.headers.addAll(await _headers());
-    request.headers['Accept']='text/event-stream';
-    request.body=jsonEncode({'content':content});
-    final response=await _client.send(request);
-    if(response.statusCode<200||response.statusCode>=300){
-      final raw=await response.stream.bytesToString();
-      dynamic p; try{p=jsonDecode(raw);}catch(_){p=null;}
-      final message=p is Map?((p['error'] is Map?p['error']['message']:p['error'])??p['message']):null;
-      throw Exception(message?.toString()??'MAX could not send this message (${response.statusCode}).');
+    request.headers['Accept'] = 'text/event-stream';
+    request.body = jsonEncode({'content': content});
+
+    final response = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 30));
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final raw = await response.stream.bytesToString();
+      dynamic payload;
+      try {
+        payload = jsonDecode(raw);
+      } on FormatException {
+        payload = null;
+      }
+      final message = payload is Map
+          ? ((payload['error'] is Map
+                  ? payload['error']['message']
+                  : payload['error']) ??
+              payload['message'])
+          : null;
+      throw MaxApiException(
+        message?.toString() ??
+            'MAX could not send this message (${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
     }
-    var eventName='message';
-    await for(final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())){
-      if(line.startsWith('event:')){eventName=line.substring(6).trim();}
-      else if(line.startsWith('data:')){
-        final raw=line.substring(5).trim(); if(raw.isEmpty)continue;
-        if(eventName=='text_delta'){
-          dynamic p;try{p=jsonDecode(raw);}catch(_){p={'text':raw};}
-          if(p is Map&&p['text'] is String)yield p['text'] as String;
-        } else if(eventName=='response_completed'){
-          dynamic p;try{p=jsonDecode(raw);}catch(_){p=<String,dynamic>{};}
-          if(p is Map)onCompleted?.call(Map<String,dynamic>.from(p));
-        } else if(eventName=='response_error'){
-          dynamic p;try{p=jsonDecode(raw);}catch(_){p=<String,dynamic>{};}
-          throw Exception(p['message']?.toString()??'MAX response failed.');
+
+    await for (final event in _parseSse(response.stream)) {
+      if (event.name == 'text_delta') {
+        dynamic payload;
+        try {
+          payload = jsonDecode(event.data);
+        } on FormatException {
+          payload = event.data;
         }
-        eventName='message';
+
+        if (payload is String && payload.isNotEmpty) {
+          yield payload;
+        } else if (payload is Map && payload['text'] is String) {
+          yield payload['text'] as String;
+        }
+      } else if (event.name == 'response_completed') {
+        dynamic payload;
+        try {
+          payload = jsonDecode(event.data);
+        } on FormatException {
+          payload = null;
+        }
+        if (payload is Map) {
+          onCompleted?.call(Map<String, dynamic>.from(payload));
+        }
+      } else if (event.name == 'response_error') {
+        dynamic payload;
+        try {
+          payload = jsonDecode(event.data);
+        } on FormatException {
+          payload = null;
+        }
+        final message = payload is Map
+            ? payload['message']?.toString()
+            : null;
+        throw MaxApiException(message ?? 'MAX response failed.');
       }
     }
   }
 
-  Future<Map<String,dynamic>> executeConfirmedAction(String id) async {
-    final headers=await _headers();
-    final confirm=await _client.post(Uri.parse('${AppConfig.backendBase}/confirmations/$id/confirm'),headers:headers,body:jsonEncode({}));
-    _decode(confirm);
-    final execute=await _client.post(Uri.parse('${AppConfig.backendBase}/confirmations/$id/execute'),headers:headers,body:jsonEncode({}));
-    return Map<String,dynamic>.from(_decode(execute) as Map);
+  Stream<_SseEvent> _parseSse(Stream<List<int>> source) async* {
+    var eventName = 'message';
+    final dataLines = <String>[];
+
+    await for (final line
+        in source.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (line.isEmpty) {
+        if (dataLines.isNotEmpty) {
+          yield _SseEvent(eventName, dataLines.join('\n'));
+        }
+        eventName = 'message';
+        dataLines.clear();
+        continue;
+      }
+
+      if (line.startsWith(':')) continue;
+      if (line.startsWith('event:')) {
+        eventName = line.substring(6).trim();
+      } else if (line.startsWith('data:')) {
+        var data = line.substring(5);
+        if (data.startsWith(' ')) data = data.substring(1);
+        dataLines.add(data);
+      }
+    }
+
+    if (dataLines.isNotEmpty) {
+      yield _SseEvent(eventName, dataLines.join('\n'));
+    }
+  }
+
+  Future<Map<String, dynamic>> executeConfirmedAction(String id) async {
+    final encodedId = Uri.encodeComponent(id);
+    await _request(
+      'POST',
+      AppConfig.backendUri('confirmations/$encodedId/confirm'),
+      body: const {},
+    );
+    final result = await _request(
+      'POST',
+      AppConfig.backendUri('confirmations/$encodedId/execute'),
+      body: const {},
+    );
+    return _asMap(result, 'confirmed action');
   }
 
   Future<void> cancelConfirmation(String id) async {
-    final response=await _client.post(Uri.parse('${AppConfig.backendBase}/confirmations/$id/cancel'),headers:await _headers(),body:jsonEncode({}));
-    _decode(response);
+    await _request(
+      'POST',
+      AppConfig.backendUri(
+        'confirmations/${Uri.encodeComponent(id)}/cancel',
+      ),
+      body: const {},
+    );
   }
 
-  Future<Map<String,dynamic>> generateFile(String prompt) async {
-    final response=await _client.post(Uri.parse('${AppConfig.webBase}/api/create-file'),
-      headers:{...await _headers(),'Origin':AppConfig.webBase},body:jsonEncode({'prompt':prompt}));
-    return Map<String,dynamic>.from(_decode(response) as Map);
+  Future<Map<String, dynamic>> generateFile(String prompt) async {
+    final result = await _request(
+      'POST',
+      AppConfig.webApiUri('/api/create-file'),
+      includeWebOrigin: true,
+      body: {'prompt': prompt},
+    );
+    return _asMap(result, 'generated file');
   }
 
-  Future<Map<String,dynamic>> generateImage(String prompt) async {
-    final response=await _client.post(Uri.parse('${AppConfig.webBase}/api/generate-image'),
-      headers:{...await _headers(),'Origin':AppConfig.webBase},
-      body:jsonEncode({'prompt':prompt}));
-    return Map<String,dynamic>.from(_decode(response) as Map);
+  Future<Map<String, dynamic>> generateImage(String prompt) async {
+    final result = await _request(
+      'POST',
+      AppConfig.webApiUri('/api/generate-image'),
+      includeWebOrigin: true,
+      body: {'prompt': prompt},
+    );
+    return _asMap(result, 'generated image');
   }
 
-  Future<void> recordMessages(String conversationId,List<Map<String,dynamic>> messages) async {
-    final response=await _client.post(Uri.parse('${AppConfig.backendBase}/conversations/$conversationId/messages/record'),
-      headers:await _headers(),body:jsonEncode({'messages':messages}));
-    _decode(response);
+  Future<void> recordMessages(
+    String conversationId,
+    List<Map<String, dynamic>> messages,
+  ) async {
+    await _request(
+      'POST',
+      AppConfig.backendUri(
+        'conversations/${Uri.encodeComponent(conversationId)}/messages/record',
+      ),
+      body: {'messages': messages},
+    );
   }
 
   Future<void> deleteMemory(String id) async {
-    final response=await _client.delete(Uri.parse('${AppConfig.backendBase}/memories/$id'),headers:await _headers());
-    _decode(response);
+    await _request(
+      'DELETE',
+      AppConfig.backendUri('memories/${Uri.encodeComponent(id)}'),
+    );
   }
 
-  Future<List<Map<String,dynamic>>> memories() async {
-    final r=await _client.get(Uri.parse('${AppConfig.backendBase}/memories'),headers:await _headers());
-    final d=_decode(r);final list=d is List?d:(d['memories'] as List? ?? const []);
-    return list.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
+  Future<List<Map<String, dynamic>>> memories() async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('memories'),
+    );
+    return _asMapList(result, 'memories');
   }
 
-  Future<dynamic> homeRequest(String path,{String method='GET',Map<String,dynamic>? body}) async {
-    final response=await _client.post(Uri.parse('${AppConfig.webBase}/api/home'),
-      headers:{...await _headers(),'Origin':AppConfig.webBase},
-      body:jsonEncode({'path':path,'method':method,if(body!=null)'body':body}));
-    return _decode(response);
+  Future<dynamic> homeRequest(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) {
+    return _request(
+      'POST',
+      AppConfig.webApiUri('/api/home'),
+      includeWebOrigin: true,
+      body: {
+        'path': path,
+        'method': method,
+        if (body != null) 'body': body,
+      },
+    );
   }
 
-  Future<Map<String,dynamic>> startConnectorConnect(String providerPath) async {
-    final response=await _client.get(Uri.parse('${AppConfig.authBase}/connected-accounts/$providerPath/connect'),headers:await _headers());
-    return Map<String,dynamic>.from(_decode(response) as Map);
+  Future<Map<String, dynamic>> startConnectorConnect(
+    String providerPath,
+  ) async {
+    final result = await _request(
+      'GET',
+      AppConfig.authApiUri('/connected-accounts/$providerPath/connect'),
+    );
+    return _asMap(result, 'connector authorization');
   }
 
   Future<void> disconnectConnector(String id) async {
-    final response=await _client.delete(Uri.parse('${AppConfig.authBase}/connected-accounts/$id'),headers:await _headers());
-    _decode(response);
+    await _request(
+      'DELETE',
+      AppConfig.authApiUri(
+        '/connected-accounts/${Uri.encodeComponent(id)}',
+      ),
+    );
   }
 
-  Future<List<Map<String,dynamic>>> connectedAccounts() async {
-    final r=await _client.get(Uri.parse('${AppConfig.authBase}/connected-accounts'),headers:await _headers());
-    final d=_decode(r);
-    final list=d is List?d:(d is Map?(d['accounts']??d['connectedApps']??d['apps']??[]):[]);
-    return list is List?list.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList():[];
+  Future<List<Map<String, dynamic>>> connectedAccounts() async {
+    final result = await _request(
+      'GET',
+      AppConfig.authApiUri('/connected-accounts'),
+    );
+    return _asMapList(result, 'accounts');
   }
 
-  void dispose()=>_client.close();
+  Future<Map<String, dynamic>> profile() async {
+    final result = await _request('GET', AppConfig.authApiUri('/profile'));
+    return _asMap(result, 'MAX Auth profile');
+  }
+
+  Future<Map<String, dynamic>> updateProfile(
+    Map<String, dynamic> changes,
+  ) async {
+    final result = await _request(
+      'PATCH',
+      AppConfig.authApiUri('/profile'),
+      body: changes,
+    );
+    return _asMap(result, 'updated MAX Auth profile');
+  }
+
+  Future<Map<String, dynamic>> aiProfile() async {
+    final result = await _request('GET', AppConfig.authApiUri('/profile/ai'));
+    return _asMap(result, 'MAX AI personalization profile');
+  }
+
+  Future<Map<String, dynamic>> updateAiProfile(
+    Map<String, dynamic> changes,
+  ) async {
+    final result = await _request(
+      'PATCH',
+      AppConfig.authApiUri('/profile/ai'),
+      body: changes,
+    );
+    return _asMap(result, 'updated MAX AI personalization profile');
+  }
+
+  void dispose() => _client.close();
 }
