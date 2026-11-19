@@ -80,7 +80,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
           ? raw.whereType<Map>().map((message) {
               final attachments = message['attachments'];
               return ChatMessage(
-                (message['role'] ?? 'assistant').toString(),
+                (message['role'] ?? 'assistant').toString().toLowerCase(),
                 (message['content'] ?? '').toString(),
                 id: message['id']?.toString(),
                 remoteAttachments: attachments is List
