@@ -115,7 +115,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     final userMessageId = _uuid.v4();
     final assistantMessageId = _uuid.v4();
     final showDuration = RegExp(
-      r'\\b(create|generate|build|code|debug|fix|search|crawl|check|turn off|turn on|rename|convert|export|research)\\b',
+      r'\b(create|generate|build|code|debug|fix|search|crawl|check|turn off|turn on|rename|convert|export|research)\b',
       caseSensitive: false,
     ).hasMatch(prompt);
     final answer = ChatMessage(
@@ -191,7 +191,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if (saveHistory && response.provider != 'max-orchestrator') {
         final savedUser = selectedAttachments.isEmpty
             ? prompt
-            : '$prompt\\n[Attachments: ${selectedAttachments.map((file) => file.name).join(', ')}]';
+            : '$prompt\n[Attachments: ${selectedAttachments.map((file) => file.name).join(', ')}]';
         await _api.recordMessages(conversationId, [
           {
             'id': userMessageId,
