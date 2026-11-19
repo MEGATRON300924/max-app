@@ -56,13 +56,14 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 
 ## Build and quality gates
 
-GitHub Actions generates the Android platform, validates the application ID and AppAuth Gradle placeholder, resolves packages, runs static analysis and tests, then builds a release APK. A manual workflow run uploads the APK artifact.
+GitHub Actions generates the Android platform, validates the application ID and AppAuth Gradle placeholder, checks the live MAX Auth public client/redirect/scopes, resolves packages, runs static analysis and tests, then builds a release APK. A manual workflow run uploads the APK artifact.
 
 Local build:
 
 ```bash
 flutter create --platforms=android --org ng.name.maxai --project-name max_chat .
 python3 tool/validate_android_project.py
+python3 tool/validate_oauth_client.py
 flutter pub get
 dart run flutter_launcher_icons
 flutter analyze
