@@ -408,7 +408,7 @@ class MaxApi {
   Future<List<Map<String, dynamic>>> connectedAccounts() async {
     final result = await _request(
       'GET',
-      AppConfig.authApiUri('/connected-accounts'),
+      AppConfig.authApiUri('/oauth/connected-apps'),
     );
     if (result is Map) {
       for (final key in ['accounts', 'connectedApps', 'apps']) {
