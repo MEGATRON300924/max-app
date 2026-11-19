@@ -684,7 +684,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   Widget _animatedOrb(double size)=>AnimatedBuilder(animation:_orbController,builder:(context,child)=>Transform.rotate(angle:_orbController.value*6.283185307,child:Container(width:size,height:size,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const RadialGradient(colors:[Color(0xFF60A5FA),Color(0xFF2563EB),Color(0xFF111827)]),boxShadow:[BoxShadow(color:const Color(0xFF3B82F6).withOpacity(.42),blurRadius:size,spreadRadius:size*.08)]),child:Icon(Icons.auto_awesome_rounded,size:size*.48,color:Colors.white))));
   String _elapsedLabel(){final minutes=(_taskElapsedSeconds~/60).toString().padLeft(2,'0');final seconds=(_taskElapsedSeconds%60).toString().padLeft(2,'0');return '$minutes:$seconds';}
   Widget _typingIndicator()=>Row(mainAxisSize:MainAxisSize.min,children:[_animatedOrb(28),const SizedBox(width:10),Text('MAX is working · ${_elapsedLabel()}',style:const TextStyle(color:Colors.white54,fontSize:12))]);
-  Widget _nav(BuildContext c,IconData icon,String label,VoidCallback action)=>ListTile(dense:true,leading:Icon(icon,size:20,color:Colors.white70),title:Text(label,style:const TextStyle(fontSize:14)),onTap:action);
   void _workspace(BuildContext c,String section){
     final images=<Uint8List>[];
     final imageUrls=<String>[];
