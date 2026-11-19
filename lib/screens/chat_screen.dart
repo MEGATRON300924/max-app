@@ -358,7 +358,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       // the user turns history off.
       _conversationId = null;
       _messages.clear();
-      _attachments.clear();
       _temporaryConversation = true;
     } else if (saveHistory && _temporaryConversation) {
       // Turning history back on promotes the current temporary session.
