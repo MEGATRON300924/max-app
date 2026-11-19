@@ -76,7 +76,24 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     setState(()=>_loading=true);
     try{final data=await _api.conversation(id);final raw=data['messages']??[];_messages
       ..clear()
-      ..addAll(raw is List?raw.whereType<Map>().map((m)=>ChatMessage((m['role']??'assistant').toString(),(m['content']??'').toString(),id:m['id']?.toString())):[]);
+      ..addAll(raw is List
+          ? raw.whereType<Map>().map((message) {
+              final attachments = message['attachments'];
+              return ChatMessage(
+                (message['role'] ?? 'assistant').toString(),
+                (message['content'] ?? '').toString(),
+                id: message['id']?.toString(),
+                remoteAttachments: attachments is List
+                    ? attachments
+                        .whereType<Map>()
+                        .map((item) => ChatAttachment.fromJson(
+                              Map<String, dynamic>.from(item),
+                            ))
+                        .toList()
+                    : const [],
+              );
+            })
+          : []);
       if (_temporaryConversation) await _deleteCurrentTemporaryConversation();
       _conversationId=id;_temporaryConversation=false;_error=null;
     }catch(e){_error=e.toString();}
@@ -290,10 +307,14 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     final title = matches.isEmpty ? 'MAX AI conversation' : matches.first;
     final content = _messages.map((message) {
       final role = message.isUser ? 'You' : 'MAX AI';
-      final attachmentNames = message.attachments.isEmpty
+      final attachmentNames = [
+        ...message.attachments.map((file) => file.name),
+        ...message.remoteAttachments.map((file) => file.name),
+      ];
+      final attachmentLine = attachmentNames.isEmpty
           ? ''
-          : '\nAttachments: ${message.attachments.map((file) => file.name).join(', ')}';
-      return '$role\n${message.text}$attachmentNames';
+          : '\nAttachments: ${attachmentNames.join(', ')}';
+      return '$role\n${message.text}$attachmentLine';
     }).join('\n\n');
     try {
       await Share.share(content, subject: title);
@@ -378,6 +399,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
             })
         .toList();
 
+    final uploadedAttachmentIds = <String>[];
     final userMessageId = _uuid.v4();
     final assistantMessageId = _uuid.v4();
     final showDuration = RegExp(
@@ -418,6 +440,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         prompt: prompt,
         attachments: selectedAttachments,
         history: history,
+        persistAttachments: saveHistory,
         onTextUpdate: (text) {
           answer.text = text;
           if (mounted) setState(() {});
@@ -442,6 +465,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         },
       );
 
+      uploadedAttachmentIds.addAll(response.attachmentIds);
       answer
         ..text = response.text
         ..artifactBytes = response.artifactBytes
@@ -464,6 +488,8 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
             'role': 'user',
             'content': savedUser,
             'provider': response.provider,
+            if (response.attachmentIds.isNotEmpty)
+              'attachmentIds': response.attachmentIds,
           },
           {
             'id': assistantMessageId,
@@ -487,6 +513,13 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         );
       }
     } catch (error) {
+      for (final attachmentId in uploadedAttachmentIds) {
+        try {
+          await _api.deleteImageAttachment(conversationId, attachmentId);
+        } catch (_) {
+          // Preserve the original send error; temporary sessions are cleaned up later.
+        }
+      }
       if (mounted) {
         setState(() {
           _error = error.toString();
@@ -742,5 +775,20 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   String _elapsedLabel(){final minutes=(_taskElapsedSeconds~/60).toString().padLeft(2,'0');final seconds=(_taskElapsedSeconds%60).toString().padLeft(2,'0');return '$minutes:$seconds';}
   Widget _typingIndicator()=>Row(mainAxisSize:MainAxisSize.min,children:[_animatedOrb(28),const SizedBox(width:10),Text('MAX is working · ${_elapsedLabel()}',style:const TextStyle(color:Colors.white54,fontSize:12))]);
   Widget _nav(BuildContext c,IconData icon,String label,VoidCallback action)=>ListTile(dense:true,leading:Icon(icon,size:20,color:Colors.white70),title:Text(label,style:const TextStyle(fontSize:14)),onTap:action);
-  void _workspace(BuildContext c,String section){final images=<Uint8List>[];for(final message in _messages){for(final file in message.attachments){final ext=(file.extension??'').toLowerCase();if(['jpg','jpeg','png','webp'].contains(ext)&&file.bytes!=null)images.add(file.bytes!);}if(message.artifactBytes!=null&&(message.artifactMime??'').startsWith('image/'))images.add(message.artifactBytes!);}Navigator.pop(c);Navigator.push(c,MaterialPageRoute(builder:(_)=>WorkspaceScreen(section:section,images:images)));}
+  void _workspace(BuildContext c,String section){
+    final images=<Uint8List>[];
+    final imageUrls=<String>[];
+    for(final message in _messages){
+      for(final file in message.attachments){
+        final ext=(file.extension??'').toLowerCase();
+        if(['jpg','jpeg','png','webp'].contains(ext)&&file.bytes!=null)images.add(file.bytes!);
+      }
+      for(final file in message.remoteAttachments){
+        if(file.isImage&&file.url.isNotEmpty)imageUrls.add(file.url);
+      }
+      if(message.artifactBytes!=null&&(message.artifactMime??'').startsWith('image/'))images.add(message.artifactBytes!);
+    }
+    Navigator.pop(c);
+    Navigator.push(c,MaterialPageRoute(builder:(_)=>WorkspaceScreen(section:section,images:images,imageUrls:imageUrls)));
+  }
 }
