@@ -212,7 +212,7 @@ class ChatMessageBubble extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => onVerifyConnection(message, request),
-            child: const Text('I’ve connected — continue'),
+            child: const Text('Continue in MAX Chat'),
           ),
         ],
       ),
