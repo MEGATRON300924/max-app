@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_welcome_view.dart';
+import '../widgets/chat_drawer.dart';
 import '../services/auth_service.dart';
 import '../models/chat_message.dart';
 import '../services/max_api.dart';
@@ -604,129 +605,35 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       appBar:AppBar(leading:Builder(builder:(c)=>IconButton(onPressed:()=>Scaffold.of(c).openDrawer(),icon:const Icon(Icons.menu))),centerTitle:true,
         title:Row(mainAxisSize:MainAxisSize.min,children:[_animatedOrb(25),const SizedBox(width:8),const Text('MAX AI',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16))]),
         actions:[IconButton(onPressed:_newChat,tooltip:'New chat',icon:const Icon(Icons.add_comment_outlined))]),
-      drawer:Drawer(backgroundColor:const Color(0xFF101014),child:SafeArea(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Padding(padding:const EdgeInsets.fromLTRB(20,22,20,18),child:Row(children:[const CircleAvatar(backgroundColor:Color(0xFF2563EB),child:Icon(Icons.auto_awesome)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('MAX AI',style:TextStyle(fontWeight:FontWeight.bold)),Text(user?.name??'MAX Account',style:const TextStyle(color:Colors.white60,fontSize:12),overflow:TextOverflow.ellipsis)]))])),
-        const Divider(color:Color(0xFF29292F)),_nav(context,Icons.add,'New chat',_newChat),
-
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'YOUR CHATS',
-                  style: TextStyle(
-                    fontSize: 10,
-                    letterSpacing: 1.2,
-                    color: Colors.white38,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Export current conversation',
-                visualDensity: VisualDensity.compact,
-                onPressed: _messages.isEmpty ? null : _exportConversation,
-                icon: const Icon(Icons.ios_share, size: 17),
-              ),
-            ],
-          ),
+      drawer: ChatDrawer(
+        user: MaxAuthService.instance.user,
+        conversations: _conversations,
+        currentConversationId: _conversationId,
+        searchController: _conversationSearch,
+        searchQuery: _conversationQuery,
+        betaFeatures: _betaFeatures,
+        canExport: _messages.isNotEmpty,
+        onSearchChanged: (value) => setState(
+          () => _conversationQuery = value.trim().toLowerCase(),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: TextField(
-            controller: _conversationSearch,
-            onChanged: (value) => setState(
-              () => _conversationQuery = value.trim().toLowerCase(),
-            ),
-            decoration: InputDecoration(
-              hintText: 'Search conversations',
-              prefixIcon: const Icon(Icons.search, size: 18),
-              suffixIcon: _conversationQuery.isEmpty
-                  ? null
-                  : IconButton(
-                      onPressed: () {
-                        _conversationSearch.clear();
-                        setState(() => _conversationQuery = '');
-                      },
-                      icon: const Icon(Icons.close, size: 17),
-                    ),
-              isDense: true,
-              filled: true,
-              fillColor: const Color(0xFF1A1A20),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Builder(
-            builder: (context) {
-              final filtered = _conversations.where((item) {
-                final title =
-                    (item['title'] ?? 'New chat').toString().toLowerCase();
-                return title.contains(_conversationQuery);
-              }).toList();
-              if (filtered.isEmpty) {
-                return const Center(
-                  child: Text(
-                    'No conversations found',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
-                  ),
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.only(top: 6),
-                itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final item = filtered[index];
-                  final id = (item['id'] ?? '').toString();
-                  return ListTile(
-                    dense: true,
-                    leading: const Icon(
-                      Icons.chat_bubble_outline,
-                      size: 18,
-                      color: Colors.white54,
-                    ),
-                    title: Text(
-                      (item['title'] ?? 'New chat').toString(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    selected: id == _conversationId,
-                    onTap: () {
-                      Navigator.pop(context);
-                      _selectConversation(id);
-                    },
-                    trailing: PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_horiz, size: 18),
-                      onSelected: (action) {
-                        if (action == 'rename') _renameConversation(item);
-                        if (action == 'delete') _deleteConversation(item);
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'rename', child: Text('Rename')),
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        const Padding(padding:EdgeInsets.fromLTRB(20,18,20,8),child:Text('WORKSPACE',style:TextStyle(fontSize:10,letterSpacing:1.2,color:Colors.white38,fontWeight:FontWeight.w700))),
-        _nav(context,Icons.extension_outlined,'Tools & Connectors',()=>_workspace(context,'tools')),
-        _nav(context,Icons.home_outlined,'MAX Home',()=>_workspace(context,'home')),
-        _nav(context,Icons.memory_outlined,'Memory',()=>_workspace(context,'memory')),
-        _nav(context,Icons.image_outlined,'Images',()=>_workspace(context,'images')),
-        if(user?.betaTesterApproved==true&&_betaFeatures)_nav(context,Icons.science_outlined,'Beta Tester Tools',()=>_workspace(context,'beta-tools')),
-        const Spacer(),_nav(context,Icons.tune,'Settings',(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen())).then((_)=>_handleSettingsReturned());}),
-        _nav(context,Icons.logout,'Sign out',()async{Navigator.pop(context);await _signOut();}),const SizedBox(height:12),
-      ]))),
+        onClearSearch: () {
+          _conversationSearch.clear();
+          setState(() => _conversationQuery = '');
+        },
+        onNewChat: _newChat,
+        onExportConversation: _exportConversation,
+        onSelectConversation: _selectConversation,
+        onRenameConversation: _renameConversation,
+        onDeleteConversation: _deleteConversation,
+        onOpenWorkspace: (section) => _workspace(context, section),
+        onOpenSettings: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          ).then((_) => _handleSettingsReturned());
+        },
+        onSignOut: _signOut,
+      ),
       body:Column(children:[
         Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_messages.isEmpty
           ?_welcomeView()
