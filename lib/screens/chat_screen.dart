@@ -34,16 +34,53 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   bool _listening=false;
   int _taskElapsedSeconds=0;
   Timer? _taskTimer;
-  final List<ChatMessage> _messages=[];final List<PlatformFile> _attachments=[];List<Map<String,dynamic>> _conversations=[];String? _conversationId;bool _loading=true,_sending=false,_betaFeatures=false;String? _error;
+  final List<ChatMessage> _messages=[];final List<PlatformFile> _attachments=[];List<Map<String,dynamic>> _conversations=[];String? _conversationId;bool _loading=true,_sending=false,_betaFeatures=false,_temporaryConversation=false;String? _error;
   @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:9))..repeat();_welcomeTimer=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&_messages.isEmpty)setState(()=>_welcomeIndex=(_welcomeIndex+1)%ChatWelcomeView.promptCount);});_initializeChat();}
-  Future<void> _initializeChat()async{
-    setState(()=>_loading=true);
-    _betaFeatures=await MaxPreferences.getBool('betaFeatures',fallback:false);
-    if(!(await MaxPreferences.getBool('conversationHistory',fallback:true))){_conversationId=_uuid.v4();_conversations=[];if(mounted)setState(()=>_loading=false);return;}
-    try{_conversations=await _api.conversations();if(_conversations.isNotEmpty){await _selectConversation((_conversations.first['id']??'').toString());return;}}
-    catch(e){_error=e.toString();}
+  Future<void> _initializeChat() async {
+    setState(() => _loading = true);
+    _betaFeatures = await MaxPreferences.getBool('betaFeatures', fallback: false);
+
+    // A temporary conversation is deleted at the next launch, so disabling
+    // history does not leave a permanent cloud transcript behind.
+    final previousTemporary = await MaxPreferences.getString(
+      'temporaryConversationId',
+      fallback: '',
+    );
+    if (previousTemporary.isNotEmpty) {
+      try {
+        await _api.deleteConversation(previousTemporary);
+      } catch (_) {
+        // It may already have been deleted or the network may be unavailable.
+      }
+      await MaxPreferences.set('temporaryConversationId', '');
+    }
+
+    final historyEnabled = await MaxPreferences.getBool(
+      'conversationHistory',
+      fallback: true,
+    );
+    if (!historyEnabled) {
+      _temporaryConversation = true;
+      _conversationId = null;
+      _conversations = [];
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+
+    try {
+      _conversations = await _api.conversations();
+      if (_conversations.isNotEmpty) {
+        await _selectConversation(
+          (_conversations.first['id'] ?? '').toString(),
+        );
+        return;
+      }
+    } catch (error) {
+      _error = error.toString();
+    }
     await _newChat();
   }
+
   Future<void> _refreshConversations()async{if(!(await MaxPreferences.getBool('conversationHistory',fallback:true))){_conversations=[];return;}try{_conversations=await _api.conversations();if(mounted)setState((){});}catch(_){} }
   Future<void> _selectConversation(String id)async{
     if(id.isEmpty||_sending)return;
@@ -51,15 +88,87 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     try{final data=await _api.conversation(id);final raw=data['messages']??[];_messages
       ..clear()
       ..addAll(raw is List?raw.whereType<Map>().map((m)=>ChatMessage((m['role']??'assistant').toString(),(m['content']??'').toString(),id:m['id']?.toString())):[]);
-      _conversationId=id;_error=null;
+      _conversationId=id;_temporaryConversation=false;await MaxPreferences.set('temporaryConversationId','');_error=null;
     }catch(e){_error=e.toString();}
     if(mounted)setState(()=>_loading=false);
   }
-  Future<void> _newChat()async{
-    if(_sending)return;setState(()=>_loading=true);
-    if(!(await MaxPreferences.getBool('conversationHistory',fallback:true))){_conversationId=_uuid.v4();_messages.clear();_attachments.clear();_conversations=[];if(mounted)setState(()=>_loading=false);return;}
-    try{final result=await _api.createConversation();_conversationId=result['id']?.toString();_messages.clear();_error=null;if(_conversationId==null)throw Exception('MAX did not return a conversation ID.');await _refreshConversations();}
-    catch(e){_error=e.toString();}if(mounted)setState(()=>_loading=false);
+  Future<void> _newChat() async {
+    if (_sending) return;
+    setState(() => _loading = true);
+
+    if (_temporaryConversation) {
+      await _deleteTemporaryConversation();
+    }
+
+    final historyEnabled = await MaxPreferences.getBool(
+      'conversationHistory',
+      fallback: true,
+    );
+    _messages.clear();
+    _attachments.clear();
+    _error = null;
+    _conversationId = null;
+    _temporaryConversation = !historyEnabled;
+
+    if (!historyEnabled) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+
+    try {
+      final result = await _api.createConversation();
+      _conversationId = result['id']?.toString();
+      if (_conversationId == null || _conversationId!.isEmpty) {
+        throw Exception('MAX did not return a conversation ID.');
+      }
+      await _refreshConversations();
+    } catch (error) {
+      _error = error.toString();
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _deleteTemporaryConversation() async {
+    final storedId = await MaxPreferences.getString(
+      'temporaryConversationId',
+      fallback: '',
+    );
+    final id = _conversationId ?? storedId;
+    if (id.isNotEmpty) {
+      try {
+        await _api.deleteConversation(id);
+      } catch (_) {
+        // Best-effort cleanup; the next app launch retries using the stored ID.
+      }
+    }
+    await MaxPreferences.set('temporaryConversationId', '');
+    _conversationId = null;
+    _temporaryConversation = false;
+  }
+
+  Future<void> _handleSettingsReturned() async {
+    final betaEnabled =
+        await MaxPreferences.getBool('betaFeatures', fallback: false);
+    final historyEnabled =
+        await MaxPreferences.getBool('conversationHistory', fallback: true);
+    if (!mounted) return;
+    setState(() => _betaFeatures = betaEnabled);
+
+    if (historyEnabled && _temporaryConversation) {
+      _temporaryConversation = false;
+      await MaxPreferences.set('temporaryConversationId', '');
+      await _refreshConversations();
+      if (mounted) setState(() {});
+    } else if (!historyEnabled && !_temporaryConversation) {
+      await _newChat();
+    }
+  }
+
+  Future<void> _signOut() async {
+    if (_temporaryConversation) {
+      await _deleteTemporaryConversation();
+    }
+    await widget.onSignOut();
   }
 
   Future<void> _renameConversation(Map<String,dynamic> conversation) async {
@@ -182,20 +291,38 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
     final saveHistory =
         await MaxPreferences.getBool('conversationHistory', fallback: true);
-    if (saveHistory &&
-        !_conversations.any((item) => item['id']?.toString() == _conversationId)) {
+    if (!saveHistory && !_temporaryConversation) {
+      // Do not append new messages to a previously saved conversation after
+      // the user turns history off.
+      _conversationId = null;
+      _temporaryConversation = true;
+    } else if (saveHistory && _temporaryConversation) {
+      // Turning history back on promotes the current temporary session.
+      _temporaryConversation = false;
+      await MaxPreferences.set('temporaryConversationId', '');
+      await _refreshConversations();
+    }
+
+    if (_conversationId == null) {
       try {
         final created = await _api.createConversation();
         _conversationId = created['id']?.toString();
-        await _refreshConversations();
+        if (_conversationId == null || _conversationId!.isEmpty) {
+          throw Exception('MAX did not return a conversation ID.');
+        }
+        if (!saveHistory) {
+          _temporaryConversation = true;
+          await MaxPreferences.set('temporaryConversationId', _conversationId!);
+        } else {
+          await _refreshConversations();
+        }
       } catch (error) {
         if (mounted) setState(() => _error = error.toString());
         return;
       }
     }
 
-    final conversationId = _conversationId;
-    if (conversationId == null) return;
+    final conversationId = _conversationId!;
 
     await MaxVoiceService.instance.stop();
     final selectedAttachments = List<PlatformFile>.from(_attachments);
@@ -524,7 +651,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         _nav(context,Icons.memory_outlined,'Memory',()=>_workspace(context,'memory')),
         _nav(context,Icons.image_outlined,'Images',()=>_workspace(context,'images')),
         if(user?.betaTesterApproved==true&&_betaFeatures)_nav(context,Icons.science_outlined,'Beta Tester Tools',()=>_workspace(context,'beta-tools')),
-        const Spacer(),_nav(context,Icons.tune,'Settings',(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen())).then((_)async{final enabled=await MaxPreferences.getBool('betaFeatures',fallback:false);if(mounted)setState(()=>_betaFeatures=enabled);});}),
+        const Spacer(),_nav(context,Icons.tune,'Settings',(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen())).then((_)=>_handleSettingsReturned());}),
         _nav(context,Icons.logout,'Sign out',()async{Navigator.pop(context);await widget.onSignOut();}),const SizedBox(height:12),
       ]))),
       body:Column(children:[
