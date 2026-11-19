@@ -97,7 +97,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         const Text(
-          'Connected services are shared with your MAX Account.',
+          'Connected services are shared with your MAX Account. A linked record confirms the account was authorised; it does not yet prove that the provider still accepts its refresh token.',
           style: TextStyle(color: Colors.white54, height: 1.45),
         ),
         if (_connectorMessage != null) ...[
@@ -150,7 +150,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     Text(
                       _connectorMessage != null
                           ? 'Status unavailable'
-                          : isConnected ? 'Connected' : 'Not connected',
+                          : isConnected ? 'Linked' : 'Not connected',
                       style: TextStyle(
                         fontSize: 11,
                         color: isConnected ? const Color(0xFF86EFAC) : Colors.white38,
@@ -169,7 +169,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         }),
         const SizedBox(height: 8),
         const Text(
-          'The current MAX Auth OAuth API exposes connected-service status to approved clients, but native connect and disconnect actions are not yet available through the Android client.',
+          'MAX Auth currently reports stored links, not a live provider health check. An expired access token should refresh automatically; reconnect should only be needed when the provider has revoked or invalidated the refresh grant. Native connect and disconnect actions are not yet exposed to this Android client.',
           style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
         ),
       ],
