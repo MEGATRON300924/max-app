@@ -39,7 +39,7 @@ class MaxAuthService {
   }
 
   Future<void> signIn() async {
-    if(AppConfig.clientId=='MAX_CHAT_ANDROID_CLIENT_ID_REQUIRED'||AppConfig.clientId.isEmpty){throw Exception('Create the MAX Chat Android OAuth client in MAX Auth and set MAX_CHAT_ANDROID_CLIENT_ID in the GitHub repository variables.');}
+    if(AppConfig.clientId=='MAX_AI_ANDROID_CLIENT_ID_REQUIRED'||AppConfig.clientId.isEmpty){throw Exception('Create the Max AI Android OAuth client in MAX Auth and set MAX_CHAT_ANDROID_CLIENT_ID in the GitHub repository variables.');}
     final result = await _appAuth.authorizeAndExchangeCode(AuthorizationTokenRequest(
       AppConfig.clientId, AppConfig.redirectUri,
       serviceConfiguration: const AuthorizationServiceConfiguration(
