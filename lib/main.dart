@@ -87,7 +87,8 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
       await _orbVideo.setVolume(0);
       if (!mounted) return;
       setState(() => _orbVideoReady = true);
-      if (MediaQuery.of(context).disableAnimations) {
+      if (MaxAuthService.instance.isSignedIn ||
+          MediaQuery.of(context).disableAnimations) {
         if (_orbVideo.value.isPlaying) await _orbVideo.pause();
       } else if (!_orbVideo.value.isPlaying) {
         await _orbVideo.play();
@@ -120,6 +121,7 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
     try {
       await MaxAuthService.instance.signIn();
       await MaxUiPreferences.load();
+      _secondLineTimer?.cancel();
       await _introPlayer.stop();
       if (_orbVideo.value.isInitialized) await _orbVideo.pause();
       _orbController.stop();
