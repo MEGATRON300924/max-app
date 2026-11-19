@@ -298,6 +298,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
                 _section(
+                  'Connected Apps',
+                  'Manage services linked to your MAX Account.',
+                  [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.link_outlined, color: Color(0xFF60A5FA)),
+                      title: const Text('Connected Apps & integrations'),
+                      subtitle: const Text(
+                        'View linked services and their available connection controls.',
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const WorkspaceScreen(section: 'tools'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                _section(
                   'Personalisation',
                   'Your MAX AI profile is read from MAX Auth.',
                   [
