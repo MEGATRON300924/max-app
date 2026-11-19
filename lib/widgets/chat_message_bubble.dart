@@ -130,7 +130,7 @@ class ChatMessageBubble extends StatelessWidget {
   }
 
   Widget _attachmentPreview(PlatformFile file) {
-    final extension = (file.extension ?? '').toLowerCase();
+    final extension = (file.extension ?? file.name.split('.').last).toLowerCase();
     final isImage = ['jpg', 'jpeg', 'png', 'webp'].contains(extension);
 
     if (isImage && file.bytes != null) {
