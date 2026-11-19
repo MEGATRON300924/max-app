@@ -400,6 +400,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         .toList();
 
     final uploadedAttachmentIds = <String>[];
+    var attachmentsLinked = false;
     final userMessageId = _uuid.v4();
     final assistantMessageId = _uuid.v4();
     final showDuration = RegExp(
@@ -498,6 +499,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
             'provider': response.provider,
           },
         ]);
+        attachmentsLinked = response.attachmentIds.isNotEmpty;
         await _refreshConversations();
       }
 
@@ -513,11 +515,13 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         );
       }
     } catch (error) {
-      for (final attachmentId in uploadedAttachmentIds) {
+      if (!attachmentsLinked) {
+        for (final attachmentId in uploadedAttachmentIds) {
         try {
           await _api.deleteImageAttachment(conversationId, attachmentId);
         } catch (_) {
           // Preserve the original send error; temporary sessions are cleaned up later.
+          }
         }
       }
       if (mounted) {
