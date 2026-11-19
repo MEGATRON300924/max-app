@@ -104,6 +104,11 @@ void main() {
       expect(attachment.sizeBytes, 512);
     });
 
+    test('recognises persisted uppercase user roles', () {
+      final message = ChatMessage('USER', 'A saved message');
+      expect(message.isUser, isTrue);
+    });
+
     test('keeps message attachments and response metadata together', () {
       final attachment = PlatformFile(
         name: 'notes.txt',
