@@ -604,6 +604,16 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     }
   }
   void _toBottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(_scroll.hasClients)_scroll.animateTo(_scroll.position.maxScrollExtent,duration:const Duration(milliseconds:180),curve:Curves.easeOut);});
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _orbController.stop();
+    } else if (!_orbController.isAnimating) {
+      _orbController.repeat();
+    }
+  }
+
   @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();_conversationSearch.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     return Scaffold(
