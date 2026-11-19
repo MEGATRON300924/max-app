@@ -36,7 +36,7 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
   late final VideoPlayerController _orbVideo;
   bool _orbVideoReady=false;
   Timer? _secondLineTimer;
-  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:8));_orbVideo=VideoPlayerController.networkUrl(Uri.parse('https://chat.max-ai.name.ng/max-orb.webm'));_init();}
+  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:8));_orbVideo=VideoPlayerController.asset('assets/max-orb.webm');_init();}
   Future<void> _init()async{
     try{await MaxAuthService.instance.initialize();await MaxUiPreferences.load();}
     catch(e){_error=e.toString();}
@@ -49,7 +49,7 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
     if(_introStarted||!mounted)return;
     _introStarted=true;
     try{
-      await _introPlayer.setUrl('https://chat.max-ai.name.ng/assets/max-intro.mp3');
+      await _introPlayer.setAsset('assets/max-intro.mp3');
       if(!mounted)return;
       setState(()=>_introStage=1);
       _secondLineTimer=Timer(const Duration(milliseconds:1550),(){if(mounted)setState(()=>_introStage=2);});
