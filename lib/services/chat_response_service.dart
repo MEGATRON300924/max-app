@@ -233,6 +233,7 @@ class ChatResponseService {
         'output',
         'value',
         'payload',
+        'data',
         'messages',
         'items',
       ]) {
