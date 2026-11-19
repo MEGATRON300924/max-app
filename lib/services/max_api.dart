@@ -17,13 +17,6 @@ class MaxApiException implements Exception {
   String toString() => message;
 }
 
-class _SseEvent {
-  const _SseEvent(this.name, this.data);
-
-  final String name;
-  final String data;
-}
-
 /// Authenticated API boundary for MAX Backend, MAX Auth and MAX web routes.
 ///
 /// UI code should call named methods here rather than constructing endpoints
