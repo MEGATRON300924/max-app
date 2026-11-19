@@ -52,7 +52,7 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 - MAX Memory listing (read-only with current native OAuth grants).
 - MAX Home actions through the backend orchestrator with explicit confirmation cards.
 - Beta Tester Tools visibility for approved accounts.
-- Native settings for account profile, personalisation, appearance, voice and local notification preferences.
+- Native settings for read-only account/personalisation views, appearance, voice and local notification preferences.
 
 ## Build and quality gates
 
