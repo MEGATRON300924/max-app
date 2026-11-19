@@ -5,9 +5,10 @@ import '../services/max_api.dart';
 import '../services/auth_service.dart';
 
 class WorkspaceScreen extends StatefulWidget {
-  const WorkspaceScreen({super.key,required this.section,this.images=const []});
+  const WorkspaceScreen({super.key,required this.section,this.images=const [],this.imageUrls=const []});
   final String section;
   final List<Uint8List> images;
+  final List<String> imageUrls;
   @override State<WorkspaceScreen> createState()=>_WorkspaceScreenState();
 }
 
@@ -168,8 +169,47 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  Widget _imageView()=>widget.images.isEmpty?const Center(child:Text('No images in this conversation yet.',style:TextStyle(color:Colors.white54)))
-    :GridView.builder(padding:const EdgeInsets.all(14),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10),itemCount:widget.images.length,itemBuilder:(c,i)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.memory(widget.images[i],fit:BoxFit.cover)));
+  Widget _imageView() {
+    final total = widget.images.length + widget.imageUrls.length;
+    if (total == 0) {
+      return const Center(
+        child: Text(
+          'No images in this conversation yet.',
+          style: TextStyle(color: Colors.white54),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(14),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+      ),
+      itemCount: total,
+      itemBuilder: (context, index) {
+        final image = index < widget.images.length
+            ? Image.memory(widget.images[index], fit: BoxFit.cover)
+            : Image.network(
+                widget.imageUrls[index - widget.images.length],
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  color: Colors.white10,
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white38,
+                  ),
+                ),
+              );
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: image,
+        );
+      },
+    );
+  }
 
   Widget _memoryView() {
     if (_items.isEmpty) {
