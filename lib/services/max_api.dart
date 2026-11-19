@@ -281,12 +281,12 @@ class MaxApi {
     await _request(
       'POST',
       AppConfig.backendUri('confirmations/$encodedId/confirm'),
-      body: const {},
+      body: const <String, dynamic>{},
     );
     final result = await _request(
       'POST',
       AppConfig.backendUri('confirmations/$encodedId/execute'),
-      body: const {},
+      body: const <String, dynamic>{},
     );
     return _asMap(result, 'confirmed action');
   }
@@ -297,7 +297,7 @@ class MaxApi {
       AppConfig.backendUri(
         'confirmations/${Uri.encodeComponent(id)}/cancel',
       ),
-      body: const {},
+      body: const <String, dynamic>{},
     );
   }
 
@@ -390,6 +390,11 @@ class MaxApi {
       'GET',
       AppConfig.authApiUri('/connected-accounts'),
     );
+    if (result is Map) {
+      for (final key in ['accounts', 'connectedApps', 'apps']) {
+        if (result[key] is List) return _asMapList(result[key], key);
+      }
+    }
     return _asMapList(result, 'accounts');
   }
 
