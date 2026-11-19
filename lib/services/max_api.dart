@@ -167,6 +167,26 @@ class MaxApi {
     return _asMap(result, 'conversation');
   }
 
+
+  Future<Map<String, dynamic>> renameConversation(
+    String id,
+    String title,
+  ) async {
+    final result = await _request(
+      'PATCH',
+      AppConfig.backendUri('conversations/${Uri.encodeComponent(id)}'),
+      body: {'title': title},
+    );
+    return _asMap(result, 'renamed conversation');
+  }
+
+  Future<void> deleteConversation(String id) async {
+    await _request(
+      'DELETE',
+      AppConfig.backendUri('conversations/${Uri.encodeComponent(id)}'),
+    );
+  }
+
   Stream<String> sendMessage(
     String conversationId,
     String content, {
