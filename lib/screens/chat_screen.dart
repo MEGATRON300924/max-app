@@ -8,6 +8,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
+import '../models/chat_message.dart';
 import '../services/max_api.dart';
 import '../services/voice_service.dart';
 import '../services/attachment_service.dart';
@@ -15,8 +16,6 @@ import '../services/preferences_service.dart';
 import 'workspace_screen.dart';
 import 'settings_screen.dart';
 import 'artifact_screen.dart';
-
-class _ChatItem{_ChatItem(this.role,this.text,{this.id,this.attachments=const [],this.confirmations=const [],this.connectionRequests=const [],this.showDuration=false});final String role;final String? id;final List<PlatformFile> attachments;List<Map<String,dynamic>> confirmations;List<Map<String,dynamic>> connectionRequests;final bool showDuration;String text;int? elapsedSeconds;Uint8List? artifactBytes;String? artifactMime,artifactName;}
 
 class ChatScreen extends StatefulWidget{
   const ChatScreen({super.key,required this.onSignOut});final Future<void> Function() onSignOut;
@@ -31,7 +30,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   bool _listening=false;
   int _taskElapsedSeconds=0;
   Timer? _taskTimer;
-  final List<_ChatItem> _messages=[];final List<PlatformFile> _attachments=[];List<Map<String,dynamic>> _conversations=[];String? _conversationId;bool _loading=true,_sending=false,_betaFeatures=false;String? _error;
+  final List<ChatMessage> _messages=[];final List<PlatformFile> _attachments=[];List<Map<String,dynamic>> _conversations=[];String? _conversationId;bool _loading=true,_sending=false,_betaFeatures=false;String? _error;
   @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:9))..repeat();_welcomeTimer=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&_messages.isEmpty)setState(()=>_welcomeIndex=(_welcomeIndex+1)%6);});_initializeChat();}
   static const _welcomePrompts=[['surf the web','Search the web and help me find useful, up-to-date information about '],['manage your smart home','Help me manage my smart home. '],['code','Help me write, understand, or debug code. '],['learn something new','Teach me something new in a clear, step-by-step way. '],['bring your ideas to life','Help me turn an idea into a practical plan. '],['Play a song','Play a song ']];
   void _useWelcomePrompt(){final value=_welcomePrompts[_welcomeIndex][1];_input.value=TextEditingValue(text:value,selection:TextSelection.collapsed(offset:value.length));}
@@ -49,7 +48,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     setState(()=>_loading=true);
     try{final data=await _api.conversation(id);final raw=data['messages']??[];_messages
       ..clear()
-      ..addAll(raw is List?raw.whereType<Map>().map((m)=>_ChatItem((m['role']??'assistant').toString(),(m['content']??'').toString(),id:m['id']?.toString())):[]);
+      ..addAll(raw is List?raw.whereType<Map>().map((m)=>ChatMessage((m['role']??'assistant').toString(),(m['content']??'').toString(),id:m['id']?.toString())):[]);
       _conversationId=id;_error=null;
     }catch(e){_error=e.toString();}
     if(mounted)setState(()=>_loading=false);
@@ -89,8 +88,8 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       .map((m)=>{'role':m.role,'content':m.text.length>2500?m.text.substring(0,2500):m.text}).toList();
     final userId=_uuid.v4(),assistantId=_uuid.v4();
     final showDuration=RegExp(r'\b(create|generate|build|code|debug|fix|search|crawl|check|turn off|turn on|rename|convert|export|research)\b',caseSensitive:false).hasMatch(text);
-    final answer=_ChatItem('assistant','',id:assistantId,showDuration:showDuration);
-    setState((){_messages.add(_ChatItem('user',text,id:userId,attachments:selected));_messages.add(answer);_attachments.clear();_input.clear();_sending=true;_error=null;_taskElapsedSeconds=0;});
+    final answer=ChatMessage('assistant','',id:assistantId,showDuration:showDuration);
+    setState((){_messages.add(ChatMessage('user',text,id:userId,attachments:selected));_messages.add(answer);_attachments.clear();_input.clear();_sending=true;_error=null;_taskElapsedSeconds=0;});
     _taskTimer?.cancel();
     _taskTimer=Timer.periodic(const Duration(seconds:1),(_){if(mounted&&_sending)setState(()=>_taskElapsedSeconds++);});
     _toBottom();
@@ -170,7 +169,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if(mounted)setState(()=>_error='MAX could not open the connection page. ${e.toString().replaceFirst('Exception: ','')}');
     }
   }
-  Future<void> _verifyConnectionAndContinue(_ChatItem message,Map<String,dynamic> request)async{
+  Future<void> _verifyConnectionAndContinue(ChatMessage message,Map<String,dynamic> request)async{
     final provider=(request['provider']??'').toString().toLowerCase();
     try{
       final accounts=await _api.connectedAccounts();
@@ -195,7 +194,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if(mounted)setState(()=>_error='MAX could not verify the connection yet. ${e.toString().replaceFirst('Exception: ','')}');
     }
   }
-  Widget _connectionCard(_ChatItem message,Map<String,dynamic> request){
+  Widget _connectionCard(ChatMessage message,Map<String,dynamic> request){
     final provider=(request['provider']??'service').toString();
     final label=provider=='github'?'GitHub':provider;
     return Container(
@@ -216,7 +215,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       ])
     );
   }
-  Future<void> _runConfirmation(_ChatItem message,Map<String,dynamic> action)async{
+  Future<void> _runConfirmation(ChatMessage message,Map<String,dynamic> action)async{
     final id=action['id']?.toString()??'';
     if(id.isEmpty)return;
     setState(()=>_error=null);
@@ -233,7 +232,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if(mounted)setState(()=>_error='MAX could not complete the confirmed action. ${e.toString().replaceFirst('Exception: ','')}');
     }
   }
-  Future<void> _cancelConfirmation(_ChatItem message,Map<String,dynamic> action)async{
+  Future<void> _cancelConfirmation(ChatMessage message,Map<String,dynamic> action)async{
     final id=action['id']?.toString()??'';
     if(id.isEmpty)return;
     try{
@@ -274,7 +273,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       )
     );
   }
-  Widget _confirmationCard(_ChatItem message,Map<String,dynamic> action){
+  Widget _confirmationCard(ChatMessage message,Map<String,dynamic> action){
     final summary=(action['confirmationSummary']??'Allow MAX to perform this action?').toString();
     return Container(
       margin:const EdgeInsets.only(top:10),
@@ -396,7 +395,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       ),
     );
   }
-  Widget _bubble(_ChatItem m){
+  Widget _bubble(ChatMessage m){
     final isUser=m.role=='user';
     final isCurrentTask=!isUser&&_sending&&_messages.isNotEmpty&&m.id==_messages.last.id;
     return TweenAnimationBuilder<double>(tween:Tween(begin:0.0,end:1.0),duration:const Duration(milliseconds:260),curve:Curves.easeOutCubic,builder:(context,value,child)=>Opacity(opacity:value,child:Transform.translate(offset:Offset(0,10*(1-value)),child:child)),child:Align(alignment:isUser?Alignment.centerRight:Alignment.centerLeft,child:Container(
@@ -406,87 +405,9 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       child:isUser?Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(m.text,style:const TextStyle(fontSize:15,height:1.45)),if(m.attachments.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Wrap(spacing:7,runSpacing:7,children:m.attachments.map((file){final ext=(file.extension??'').toLowerCase();final isImage=['jpg','jpeg','png','webp'].contains(ext);return isImage&&file.bytes!=null?ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.memory(file.bytes!,width:132,height:104,fit:BoxFit.cover)):Chip(visualDensity:VisualDensity.compact,label:Text(file.name,style:const TextStyle(fontSize:10)),avatar:Icon(ext=='pdf'?Icons.picture_as_pdf:Icons.attach_file,size:13));}).toList()))]):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[if(m.text.isEmpty&&isCurrentTask)_typingIndicator() else if(m.text.isNotEmpty)MarkdownBody(data:m.text,selectable:true,styleSheet:MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(p:const TextStyle(fontSize:15,height:1.55,color:Color(0xFFE5E7EB)),codeblockDecoration:BoxDecoration(color:const Color(0xFF17171B),borderRadius:BorderRadius.circular(12)))),if(isCurrentTask&&m.text.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:_typingIndicator()),if(m.showDuration&&m.elapsedSeconds!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text('Worked for ${(m.elapsedSeconds!~/60).toString().padLeft(2,'0')}:${(m.elapsedSeconds!%60).toString().padLeft(2,'0')}',style:const TextStyle(color:Colors.white38,fontSize:10))),if(_youtubePreviewCard(m.text)!=null)_youtubePreviewCard(m.text)!,if(m.artifactBytes!=null)_artifactCard(m),...m.confirmations.map((action)=>_confirmationCard(m,action)),...m.connectionRequests.map((request)=>_connectionCard(m,request))]),
     )));
   }
-  bool _isHomeInviteRequest(String value)=>RegExp(r'\b(?:invite|add)\b[\s\S]{0,70}\b(?:member|someone|family|person|adult|guest|child)\b',caseSensitive:false).hasMatch(value)&&RegExp(r'\b(?:max home|home|household|family)\b',caseSensitive:false).hasMatch(value);
-  Future<String> _inviteHomeMember(String prompt)async{
-    final email=RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}',caseSensitive:false).firstMatch(prompt)?.group(0);
-    final username=RegExp(r'\b(?:username|user)\s+@?([a-zA-Z0-9_.]{3,32})\b',caseSensitive:false).firstMatch(prompt)?.group(1);
-    if(email==null&&username==null)return 'Who would you like to invite? Give me their email address or MAX Auth username. I will not send an invitation without a recipient.';
-    final homeData=await _api.homeRequest('/api/v1/homes');
-    final raw=homeData is List?homeData:(homeData['homes']??homeData['data']?['homes']??[]);
-    final homes=raw is List?raw.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList():<Map<String,dynamic>>[];
-    if(homes.isEmpty)return 'I could not find a MAX Home connected to your account. Create a home first, then ask me to invite the family member.';
-    if(homes.length>1)return 'Your MAX Account has more than one home. Please open MAX Home and specify which household should receive this invitation.';
-    final home=homes.first;final homeId=(home['id']??home['homeId']??'').toString();
-    if(homeId.isEmpty)throw Exception('MAX Home did not return a valid home ID.');
-    final role=RegExp(r'\bchild\b',caseSensitive:false).hasMatch(prompt)?'child':RegExp(r'\bguest\b',caseSensitive:false).hasMatch(prompt)?'guest':'adult';
-    final result=await _api.homeRequest('/api/v1/homes/$homeId/invitations',method:'POST',body:{if(email!=null)'email':email,if(email==null)'username':username,'role':role});
-    final invitation=result['invitation']??result;
-    final recipient=email??'@$username';
-    final expiry=invitation is Map?invitation['expires_at']??invitation['expiresAt']:null;
-    return 'MAX Home created an invitation for **$recipient** in **${home['name']??home['homeName']??'your household'}**.'+(expiry==null?'':' It expires at $expiry.')+' Check MAX Home for the invitation status.';
-  }
-  bool _isHomeQueryRequest(String value)=>RegExp(r'\b(max home|home devices|devices in (?:my )?home|home settings|home details|home name|home members|family members|who lives|rooms in (?:my )?home|home routines|routines in (?:my )?home|family modes|announcements|security events|pairing code|device pairing|connected integrations|spotify connection|how many devices)\b',caseSensitive:false).hasMatch(value);
-  Future<String> _handleHomeQuery(String prompt)async{
-    final homeData=await _api.homeRequest('/api/v1/homes');
-    final rawHomes=homeData is List?homeData:(homeData['homes']??homeData['data']?['homes']??[]);
-    final homes=rawHomes is List?rawHomes.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList():<Map<String,dynamic>>[];
-    if(homes.isEmpty)return 'I could not find a MAX Home connected to your account.';
-    if(homes.length>1)return 'Your MAX Account has more than one home. Please open MAX Home and choose the household you want me to check.';
-    final home=homes.first;final id=(home['id']??home['homeId']??'').toString();
-    if(id.isEmpty)throw Exception('MAX Home did not return a valid home ID.');
-    final base='/api/v1/homes/$id';
-    final homeName=(home['name']??home['homeName']??'your home').toString();
-    if(RegExp(r'\b(announce|make an announcement|broadcast)\b',caseSensitive:false).hasMatch(prompt)){
-      final announcement=prompt.replaceFirst(RegExp(r'^.*?\b(?:announce|broadcast)(?:\s+(?:that|to everyone|to the home))?\s*',caseSensitive:false),'').trim();
-      if(announcement.length<3)return 'What message should I announce to the home?';
-      final result=await _api.homeRequest('$base/announcements',method:'POST',body:{'message':announcement,'target':{'type':'home'},'priority':'normal'});
-      final data=result is Map?(result['announcement']??result['data']?['announcement']??result):{};
-      return 'Saved your announcement for **$homeName**: “${data['message']??announcement}”. MAX Home has queued it for delivery; that does not by itself confirm that a speaker or device played it.';
-    }
-    var endpoint='';var label='';
-    if(RegExp(r'\b(device|devices|turned on|powered on|power state|online|offline)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/devices';label='devices';}
-    else if(RegExp(r'\b(room|rooms|floor plan)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/rooms';label='rooms';}
-    else if(RegExp(r'\b(routine|routines|automation|automations|scheduled task)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/routines';label='routines';}
-    else if(RegExp(r'\b(mode|modes|study|worship|visitor|dinner|family time|sleep|movie|travel|cleaning)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/modes';label='family modes';}
-    else if(RegExp(r'\b(announcement|announcements|broadcasts)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/announcements';label='announcements';}
-    else if(RegExp(r'\b(security|alert|alerts|sos|safety event)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/security/events';label='security events';}
-    else if(RegExp(r'\b(member|members|family members|who lives)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/members';label='home members';}
-    else if(RegExp(r'\b(invitation|invitations|pending invite)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/invitations';label='invitations';}
-    else if(RegExp(r'\b(integration|integrations|connected service)\b',caseSensitive:false).hasMatch(prompt)){endpoint=RegExp(r'\b(provider|available|supported)\b',caseSensitive:false).hasMatch(prompt)?'/integrations/providers':'/integrations';label=endpoint.endsWith('providers')?'integration providers':'connected integrations';}
-    else if(RegExp(r'\b(pairing|pair a device|pairing code)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/pairing-sessions';label='device pairing';}
-    else if(RegExp(r'\b(spotify|music)\b',caseSensitive:false).hasMatch(prompt)){endpoint='/music/spotify/status';label='Spotify connection';}
-    else if(RegExp(r"\b(home settings|home details|what is my home called|what's my home called|home name|timezone|address of my home)\b",caseSensitive:false).hasMatch(prompt)){label='home details';}
-    else return 'You’re connected to **$homeName**. I can check its devices, rooms, routines, family modes, announcements, security events, members and integrations.';
-    final result=endpoint.isEmpty?await _api.homeRequest(base):await _api.homeRequest('$base$endpoint');
-    final data=result is Map?(result['data']??result):<String,dynamic>{};
-    if(label=='home details'){
-      final item=data is Map?(data['home']??data):{};
-      final location=[item['city'],item['state_region'],item['country']].where((x)=>x!=null&&x.toString().isNotEmpty).join(', ');
-      return '**${item['name']??homeName}**\n\nTimezone: ${item['timezone']??'not set'}\nLocation: ${location.isEmpty?'not provided':location}\nYour role: ${item['role']??home['role']??'member'}';
-    }
-    List list=[];
-    if(data is Map){
-      final key=switch(label){'devices'=>'devices','rooms'=>'rooms','routines'=>'routines','family modes'=>'modes','announcements'=>'announcements','security events'=>'events','home members'=>'members','invitations'=>'invitations','integration providers'=>'providers','connected integrations'=>'integrations','device pairing'=>'sessions','Spotify connection'=>'connections',_=>''};
-      final raw=data[key]??data['items']??[];
-      if(raw is List)list=raw;
-    }
-    if(label=='devices'){
-      if(list.isEmpty)return 'No devices are registered in **$homeName** yet.';
-      final lines=list.take(30).map((item){final d=item as Map;final state=(d['power_state']??d['reported_power']??d['state']??'unknown').toString();return '- **${d['name']??'Device'}** — ${d['device_type']??'device'}; connection: ${d['connection_state']??'unknown'}; reported power: $state';}).join('\n');
-      return '**Devices in $homeName** (${list.length})\n\n$lines';
-    }
-    if(label=='routines'){
-      if(list.isEmpty)return 'No routines are saved in **$homeName** yet.';
-      return '**Routines in $homeName** (${list.length})\n\n'+list.take(30).map((item){final x=item as Map;return '- **${x['name']??'Routine'}** — ${x['trigger_type']??'manual'}; ${x['enabled']==true?'enabled':'disabled'}';}).join('\n');
-    }
-    final fields=switch(label){'rooms'=>['name','room_type'],'family modes'=>['name','mode'],'announcements'=>['message','status'],'security events'=>['event_type','status'],'home members'=>['displayName','username','role'],'invitations'=>['email','username','status'],'integration providers'=>['name','provider'],'connected integrations'=>['name','provider','status'],'device pairing'=>['status','code'],'Spotify connection'=>['status','connected'],_=>['name','status']};
-    if(list.isEmpty)return 'No $label were returned for **$homeName**.';
-    final lines=list.take(30).map((item){final x=item as Map;return '- '+fields.map((field)=>x[field]).where((v)=>v!=null&&v.toString().isNotEmpty).map((v)=>v.toString()).join(' — ');}).join('\n');
-    return '**$label in $homeName** (${list.length})\n\n$lines';
-  }
   bool _isImageGenerationRequest(String value)=>RegExp(r'\b(generate|create|make|draw|design|illustrate|render)\b',caseSensitive:false).hasMatch(value)&&RegExp(r'\b(image|picture|photo|illustration|artwork|wallpaper|logo|poster|thumbnail|visual)\b',caseSensitive:false).hasMatch(value);
   bool _isFileGenerationRequest(String value)=>RegExp(r'\b(create|make|generate|build|package|export|write)\b',caseSensitive:false).hasMatch(value)&&RegExp(r'\b(file|files|pdf|docx|word document|xlsx|excel|spreadsheet|csv|html file|json file|text file)\b',caseSensitive:false).hasMatch(value);
-  Widget _artifactCard(_ChatItem message){
+  Widget _artifactCard(ChatMessage message){
     final image=(message.artifactMime??'').startsWith('image/');
     return Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:const Color(0xFF17171B),borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF303038))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       if(image)ClipRRect(borderRadius:BorderRadius.circular(9),child:Image.memory(message.artifactBytes!,width:260,fit:BoxFit.contain)),
