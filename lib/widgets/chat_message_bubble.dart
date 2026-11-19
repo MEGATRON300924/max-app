@@ -83,16 +83,49 @@ class ChatMessageBubble extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(message.text, style: const TextStyle(fontSize: 15, height: 1.45)),
-        if (message.attachments.isNotEmpty)
+        if (message.attachments.isNotEmpty || message.remoteAttachments.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Wrap(
               spacing: 7,
               runSpacing: 7,
-              children: message.attachments.map(_attachmentPreview).toList(),
+              children: [
+                ...message.attachments.map(_attachmentPreview),
+                ...message.remoteAttachments.map(_remoteAttachmentPreview),
+              ],
             ),
           ),
       ],
+    );
+  }
+
+  Widget _remoteAttachmentPreview(ChatAttachment file) {
+    if (file.isImage && file.url.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.network(
+          file.url,
+          width: 132,
+          height: 104,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
+            width: 132,
+            height: 104,
+            color: Colors.white10,
+            alignment: Alignment.center,
+            child: const Icon(Icons.broken_image_outlined, color: Colors.white38),
+          ),
+        ),
+      );
+    }
+
+    return Chip(
+      visualDensity: VisualDensity.compact,
+      label: Text(file.name, style: const TextStyle(fontSize: 10)),
+      avatar: Icon(
+        file.type.contains('pdf') ? Icons.picture_as_pdf : Icons.attach_file,
+        size: 13,
+      ),
     );
   }
 
