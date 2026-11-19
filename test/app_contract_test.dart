@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:max_ai/config/app_config.dart';
 import 'package:max_ai/models/chat_message.dart';
 import 'package:max_ai/services/auth_service.dart';
+import 'package:max_ai/services/chat_response_service.dart';
+import 'package:max_ai/services/max_api.dart';
 
 void main() {
   group('Max AI application configuration', () {
@@ -64,6 +66,25 @@ void main() {
 
       expect(user.id, 'user-456');
       expect(user.betaTesterApproved, isTrue);
+    });
+  });
+
+  group('Chat response normalization', () {
+    test('extracts readable text from nested MAX response payloads', () {
+      final api = MaxApi();
+      final service = ChatResponseService(api: api);
+
+      expect(
+        service.normalizeReply({
+          'data': {
+            'message': {
+              'content': 'A normalized MAX response.',
+            },
+          },
+        }),
+        'A normalized MAX response.',
+      );
+      api.dispose();
     });
   });
 
