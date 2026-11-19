@@ -64,6 +64,7 @@ Local build:
 flutter create --platforms=android --org ng.name.maxai --project-name max_chat .
 python3 tool/validate_android_project.py
 flutter pub get
+dart run flutter_launcher_icons
 flutter analyze
 flutter test
 flutter build apk --release --dart-define=MAX_AI_ANDROID_CLIENT_ID=max_client_MK-upBUW5g5FTqiI
