@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_welcome_view.dart';
 import '../services/auth_service.dart';
@@ -23,6 +24,8 @@ class ChatScreen extends StatefulWidget{
 }
 class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateMixin{
   final _api=MaxApi(),_input=TextEditingController(),_scroll=ScrollController(),_uuid=const Uuid();
+  final _conversationSearch = TextEditingController();
+  String _conversationQuery = '';
   late final ChatResponseService _responseService = ChatResponseService(api: _api);
   final _speech=SpeechToText();
   late final AnimationController _orbController;
@@ -58,6 +61,108 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     try{final result=await _api.createConversation();_conversationId=result['id']?.toString();_messages.clear();_error=null;if(_conversationId==null)throw Exception('MAX did not return a conversation ID.');await _refreshConversations();}
     catch(e){_error=e.toString();}if(mounted)setState(()=>_loading=false);
   }
+
+  Future<void> _renameConversation(Map<String,dynamic> conversation) async {
+    final id = (conversation['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    final controller = TextEditingController(
+      text: (conversation['title'] ?? 'New chat').toString(),
+    );
+    final title = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename conversation'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 100,
+          decoration: const InputDecoration(labelText: 'Conversation name'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (title == null || title.isEmpty || !mounted) return;
+    try {
+      await _api.renameConversation(id, title);
+      await _refreshConversations();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  Future<void> _deleteConversation(Map<String,dynamic> conversation) async {
+    final id = (conversation['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    final title = (conversation['title'] ?? 'this conversation').toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete conversation?'),
+        content: Text('Delete "$title" from your MAX Account history? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C)),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final wasCurrent = id == _conversationId;
+    try {
+      await _api.deleteConversation(id);
+      await _refreshConversations();
+      if (wasCurrent) {
+        _messages.clear();
+        _conversationId = null;
+        await _newChat();
+      } else if (mounted) {
+        setState(() {});
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  Future<void> _exportConversation() async {
+    if (_messages.isEmpty) return;
+    final matches = _conversations
+        .where((item) => item['id']?.toString() == _conversationId)
+        .map((item) => item['title']?.toString() ?? 'MAX AI conversation')
+        .toList();
+    final title = matches.isEmpty ? 'MAX AI conversation' : matches.first;
+    final content = _messages.map((message) {
+      final role = message.isUser ? 'You' : 'MAX AI';
+      final attachmentNames = message.attachments.isEmpty
+          ? ''
+          : '\nAttachments: ${message.attachments.map((file) => file.name).join(', ')}';
+      return '$role\n${message.text}$attachmentNames';
+    }).join('\n\n');
+    try {
+      await Share.share(content, subject: title);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not export this conversation: $error');
+      }
+    }
+  }
+
   Future<void> _toggleVoiceInput()async{
     if(!(await MaxPreferences.getBool('voiceInput',fallback:true))){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Voice input is disabled in MAX settings.')));return;}
     if(_listening){await _speech.stop();if(mounted)setState(()=>_listening=false);return;}
@@ -301,7 +406,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     }
   }
   void _toBottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(_scroll.hasClients)_scroll.animateTo(_scroll.position.maxScrollExtent,duration:const Duration(milliseconds:180),curve:Curves.easeOut);});
-  @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();super.dispose();}
+  @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();_conversationSearch.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final user=MaxAuthService.instance.user;
     return Scaffold(
@@ -311,8 +416,117 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       drawer:Drawer(backgroundColor:const Color(0xFF101014),child:SafeArea(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Padding(padding:const EdgeInsets.fromLTRB(20,22,20,18),child:Row(children:[const CircleAvatar(backgroundColor:Color(0xFF2563EB),child:Icon(Icons.auto_awesome)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('MAX AI',style:TextStyle(fontWeight:FontWeight.bold)),Text(user?.name??'MAX Account',style:const TextStyle(color:Colors.white60,fontSize:12),overflow:TextOverflow.ellipsis)]))])),
         const Divider(color:Color(0xFF29292F)),_nav(context,Icons.add,'New chat',_newChat),
-        const Padding(padding:EdgeInsets.fromLTRB(20,18,20,8),child:Text('YOUR CHATS',style:TextStyle(fontSize:10,letterSpacing:1.2,color:Colors.white38,fontWeight:FontWeight.w700))),
-        ..._conversations.take(12).map((chat)=>ListTile(dense:true,leading:const Icon(Icons.chat_bubble_outline,size:18,color:Colors.white54),title:Text((chat['title']??'New chat').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13)),selected:chat['id']?.toString()==_conversationId,onTap:(){Navigator.pop(context);_selectConversation((chat['id']??'').toString());})),
+
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'YOUR CHATS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                    color: Colors.white38,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Export current conversation',
+                visualDensity: VisualDensity.compact,
+                onPressed: _messages.isEmpty ? null : _exportConversation,
+                icon: const Icon(Icons.ios_share, size: 17),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: TextField(
+            controller: _conversationSearch,
+            onChanged: (value) => setState(
+              () => _conversationQuery = value.trim().toLowerCase(),
+            ),
+            decoration: InputDecoration(
+              hintText: 'Search conversations',
+              prefixIcon: const Icon(Icons.search, size: 18),
+              suffixIcon: _conversationQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _conversationSearch.clear();
+                        setState(() => _conversationQuery = '');
+                      },
+                      icon: const Icon(Icons.close, size: 17),
+                    ),
+              isDense: true,
+              filled: true,
+              fillColor: const Color(0xFF1A1A20),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Builder(
+            builder: (context) {
+              final filtered = _conversations.where((item) {
+                final title =
+                    (item['title'] ?? 'New chat').toString().toLowerCase();
+                return title.contains(_conversationQuery);
+              }).toList();
+              if (filtered.isEmpty) {
+                return const Center(
+                  child: Text(
+                    'No conversations found',
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  ),
+                );
+              }
+              return ListView.builder(
+                padding: const EdgeInsets.only(top: 6),
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final item = filtered[index];
+                  final id = (item['id'] ?? '').toString();
+                  return ListTile(
+                    dense: true,
+                    leading: const Icon(
+                      Icons.chat_bubble_outline,
+                      size: 18,
+                      color: Colors.white54,
+                    ),
+                    title: Text(
+                      (item['title'] ?? 'New chat').toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    selected: id == _conversationId,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _selectConversation(id);
+                    },
+                    trailing: PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_horiz, size: 18),
+                      onSelected: (action) {
+                        if (action == 'rename') _renameConversation(item);
+                        if (action == 'delete') _deleteConversation(item);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'rename', child: Text('Rename')),
+                        PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
         const Padding(padding:EdgeInsets.fromLTRB(20,18,20,8),child:Text('WORKSPACE',style:TextStyle(fontSize:10,letterSpacing:1.2,color:Colors.white38,fontWeight:FontWeight.w700))),
         _nav(context,Icons.extension_outlined,'Tools & Connectors',()=>_workspace(context,'tools')),
         _nav(context,Icons.home_outlined,'MAX Home',()=>_workspace(context,'home')),
