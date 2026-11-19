@@ -372,13 +372,6 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       ])
     );
   }
-  String _normalizeReply(dynamic value,[int depth=0]){
-    if(value==null||depth>5)return '';
-    if(value is String)return value.trim();
-    if(value is List)return value.map((e)=>_normalizeReply(e,depth+1)).where((e)=>e.isNotEmpty).join('\n\n');
-    if(value is Map){for(final key in ['text','markdown','content','message','output','value','payload','messages','items']){if(value[key]!=null){final text=_normalizeReply(value[key],depth+1);if(text.isNotEmpty)return text;}}}
-    return '';
-  }
   void _toBottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(_scroll.hasClients)_scroll.animateTo(_scroll.position.maxScrollExtent,duration:const Duration(milliseconds:180),curve:Curves.easeOut);});
   @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();super.dispose();}
   @override Widget build(BuildContext context){
