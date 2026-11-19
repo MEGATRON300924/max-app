@@ -534,6 +534,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if (mounted) {
         setState(() {
           _error = error.toString();
+          if (_input.text.isEmpty) _input.text = typed;
           answer.text = 'I couldn’t complete that request. Please try again.';
           _attachments.addAll(selectedAttachments);
         });
