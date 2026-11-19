@@ -41,7 +41,7 @@ jobs:
                   replacement = "defaultConfig {" + chr(10) + "        manifestPlaceholders[\"appAuthRedirectScheme\"] = \"ng.name.maxai.maxchat\""
               else:
                   replacement = "defaultConfig {" + chr(10) + "        manifestPlaceholders += [appAuthRedirectScheme: \"ng.name.maxai.maxchat\"]"
-              source, count = re.subn(r"defaultConfig\\s*\\{", replacement, source, count=1)
+              source, count = re.subn(r"defaultConfig\s*\{", replacement, source, count=1)
               if count != 1:
                   raise SystemExit("Could not locate defaultConfig block")
               build_file.write_text(source)
