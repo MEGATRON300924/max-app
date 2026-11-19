@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+
+import '../config/app_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/max_api.dart';
 import '../services/auth_service.dart';
@@ -36,11 +38,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Future<void> _load() async {
     try {
       if(widget.section=='memory') _items=await _api.memories();
-      if(widget.section=='tools') {
-        try {
-          _items = await _api.connectedAccounts();
-        } catch (error) {
-          _connectorMessage = error.toString();
+      if (widget.section == 'tools') {
+        if (!AppConfig.scopes.contains('connected-apps:read')) {
+          _connectorMessage =
+              'This Android OAuth client has not been granted connected-apps:read.';
+        } else {
+          try {
+            _items = await _api.connectedAccounts();
+          } catch (error) {
+            _connectorMessage = error.toString();
+          }
         }
       }
       if(widget.section=='home'){
