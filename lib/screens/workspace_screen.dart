@@ -219,15 +219,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   Widget _memoryView() {
-    if (_items.isEmpty) {
-      return const Center(
-        child: Text(
-          'No saved memories were returned by MAX.',
-          style: TextStyle(color: Colors.white54),
-        ),
-      );
-    }
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -245,24 +236,37 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        ..._items.map((item) {
-          final value = item['content'] ?? item['value'] ?? item['name'] ?? 'MAX memory';
-          final type = item['type'] ?? item['category'] ?? 'Memory';
-          return Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.memory, color: Color(0xFF60A5FA)),
-                title: Text(value.toString()),
-                subtitle: Text(
-                  type.toString(),
-                  style: const TextStyle(color: Colors.white38),
+        if (_items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 20),
+            child: Text(
+              'No saved memories were returned by MAX.',
+              style: TextStyle(color: Colors.white54),
+            ),
+          )
+        else
+          ..._items.map((item) {
+            final value =
+                item['content'] ?? item['value'] ?? item['name'] ?? 'MAX memory';
+            final type = item['type'] ?? item['category'] ?? 'Memory';
+            return Column(
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.memory,
+                    color: Color(0xFF60A5FA),
+                  ),
+                  title: Text(value.toString()),
+                  subtitle: Text(
+                    type.toString(),
+                    style: const TextStyle(color: Colors.white38),
+                  ),
                 ),
-              ),
-              const Divider(color: Color(0xFF29292F)),
-            ],
-          );
-        }),
+                const Divider(color: Color(0xFF29292F)),
+              ],
+            );
+          }),
       ],
     );
   }
