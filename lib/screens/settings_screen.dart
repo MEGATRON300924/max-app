@@ -269,9 +269,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.workspace_premium_outlined),
-                      title: Text('MAX Free'),
+                      title: Text('Subscription status unavailable'),
                       subtitle: Text(
-                        'The current MAX API does not expose subscription or billing details. No upgrade or billing status is assumed.',
+                        'MAX subscription and billing details are not yet exposed to this native client. No plan is assumed.',
                         style: TextStyle(color: Colors.white54, fontSize: 12),
                       ),
                     ),
@@ -506,7 +506,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       leading: const Icon(Icons.info_outline),
                       title: const Text('About MAX AI'),
                       onTap: () => launchUrl(
-                        Uri.parse('https://www.max-ai.name.ng/news/introduction-to-the-max-ai-ecosystem.html'),
+                        Uri.parse('https://max-ai.name.ng/news/introduction-to-the-max-ai-ecosystem.html'),
                         mode: LaunchMode.externalApplication,
                       ),
                     ),
