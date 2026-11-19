@@ -35,7 +35,13 @@ abstract final class AppConfig {
   static const userInfoEndpoint = '$authBase/oauth/userinfo';
   static const revokeEndpoint = '$authBase/oauth/revoke';
 
-  static Uri backendUri(String path) => Uri.parse('$backendBase/$path');
-  static Uri webApiUri(String path) => Uri.parse('$webBase/$path');
-  static Uri authApiUri(String path) => Uri.parse('$authBase/$path');
+  static String _normalizePath(String path) =>
+      path.startsWith('/') ? path.substring(1) : path;
+
+  static Uri backendUri(String path) =>
+      Uri.parse('$backendBase/${_normalizePath(path)}');
+  static Uri webApiUri(String path) =>
+      Uri.parse('$webBase/${_normalizePath(path)}');
+  static Uri authApiUri(String path) =>
+      Uri.parse('$authBase/${_normalizePath(path)}');
 }
