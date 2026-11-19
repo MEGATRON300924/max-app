@@ -6,10 +6,10 @@ import 'screens/chat_screen.dart';
 import 'services/auth_service.dart';
 import 'services/preferences_service.dart';
 
-void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const MaxChatApp());}
+void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const MaxAiApp());}
 
-class MaxChatApp extends StatelessWidget{
-  const MaxChatApp({super.key});
+class MaxAiApp extends StatelessWidget{
+  const MaxAiApp({super.key});
   @override Widget build(BuildContext context)=>ValueListenableBuilder<bool>(
     valueListenable:MaxUiPreferences.compact,
     builder:(context,compact,_)=>ValueListenableBuilder<bool>(
