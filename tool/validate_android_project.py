@@ -26,7 +26,7 @@ def main() -> None:
 
     source = gradle_file.read_text(encoding="utf-8")
     app_id_match = re.search(
-        r'applicationId\\s*(?:=\\s*)?["\\']([^"\\']+)["\\']',
+        r'applicationId\s*(?:=\s*)?["\']([^"\']+)["\']',
         source,
     )
     if app_id_match is None:
@@ -49,8 +49,8 @@ def main() -> None:
                 f'"{EXPECTED_REDIRECT_SCHEME}"]'
             )
         source, count = re.subn(
-            r"defaultConfig\\s*\\{",
-            lambda match: match.group(0) + "\\n        " + placeholder,
+            r"defaultConfig\s*\{",
+            lambda match: match.group(0) + "\n        " + placeholder,
             source,
             count=1,
         )
