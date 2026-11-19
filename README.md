@@ -27,8 +27,9 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 ## Architecture
 
 - `lib/config`: environment and service endpoints.
-- `lib/models`: typed chat data models.
+- `lib/models`: typed chat messages and cloud attachment metadata.
 - `lib/screens`: route-level Flutter screens.
+- `lib/widgets`: isolated conversation drawer, message bubbles/action cards and welcome experience.
 - `lib/services/auth_service.dart`: MAX Auth PKCE, secure token storage, single-flight refresh and revocation.
 - `lib/services/max_api.dart`: authenticated MAX API boundary, HTTP error handling and SSE parsing.
 - `lib/services/chat_response_service.dart`: attachment, vision, generated-file/image and backend-stream response routing.
