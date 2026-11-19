@@ -10,11 +10,13 @@ import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_welcome_view.dart';
 import '../widgets/chat_drawer.dart';
 import '../models/chat_message.dart';
+import '../services/auth_service.dart';
 import '../services/max_api.dart';
 import '../services/chat_response_service.dart';
 import '../services/voice_service.dart';
 import '../services/attachment_service.dart';
 import '../services/preferences_service.dart';
+import 'settings_screen.dart';
 import 'workspace_screen.dart';
 
 class ChatScreen extends StatefulWidget{
