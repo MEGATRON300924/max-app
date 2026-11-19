@@ -35,8 +35,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _beta = false;
   bool _reduceMotion = false;
   bool _loading = true;
-  bool _savingProfile = false;
-  bool _savingAiProfile = false;
   bool _productUpdates = false;
   bool _securityAlerts = true;
 
@@ -44,8 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _voiceLanguage = 'auto';
   String _density = 'comfortable';
   String? _profileError;
-  String? _profileNotice;
-  String? _aiProfileNotice;
+  String? _aiProfileError;
 
   @override
   void initState() {
@@ -55,7 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     try {
-      final preferences = await Future.wait([
+      final values = await Future.wait([
         MaxPreferences.getBool('voiceResponses', fallback: false),
         MaxPreferences.getBool('voiceInput', fallback: true),
         MaxPreferences.getBool('conversationHistory', fallback: true),
@@ -68,16 +65,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         MaxPreferences.getBool('securityAlerts', fallback: true),
       ]);
 
-      _responses = preferences[0] as bool;
-      _input = preferences[1] as bool;
-      _history = preferences[2] as bool;
-      _beta = preferences[3] as bool;
-      _reduceMotion = preferences[4] as bool;
-      _voice = preferences[5] as String;
-      _voiceLanguage = preferences[6] as String;
-      _density = preferences[7] as String;
-      _productUpdates = preferences[8] as bool;
-      _securityAlerts = preferences[9] as bool;
+      _responses = values[0] as bool;
+      _input = values[1] as bool;
+      _history = values[2] as bool;
+      _beta = values[3] as bool;
+      _reduceMotion = values[4] as bool;
+      _voice = values[5] as String;
+      _voiceLanguage = values[6] as String;
+      _density = values[7] as String;
+      _productUpdates = values[8] as bool;
+      _securityAlerts = values[9] as bool;
 
       await MaxUiPreferences.load();
       await _loadAccountProfiles();
@@ -110,7 +107,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       _profileError = null;
     } catch (error) {
-      _profileError = 'Could not load your MAX Auth profile: $error';
+      _profileError = 'MAX Auth profile could not be loaded: $error';
     }
 
     try {
@@ -125,8 +122,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ? const JsonEncoder.withIndent('  ').convert(preferences)
             : '{}';
       }
+      _aiProfileError = null;
     } catch (error) {
-      _aiProfileNotice = 'MAX AI preferences could not be loaded: $error';
+      _aiProfileError = 'MAX AI personalisation could not be loaded: $error';
     }
   }
 
@@ -135,13 +133,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (value is String) return value;
     return '';
   }
-
-  List<String> _splitValues(String value) => value
-      .split(',')
-      .map((item) => item.trim())
-      .where((item) => item.isNotEmpty)
-      .toSet()
-      .toList();
 
   Future<void> _savePreference(String key, Object value) async {
     try {
@@ -154,109 +145,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } catch (error) {
       _showMessage('Could not save this setting: $error');
-    }
-  }
-
-  Future<void> _saveProfile() async {
-    if (_savingProfile) return;
-    final name = _displayName.text.trim();
-    if (name.isEmpty) {
-      _showMessage('Display name is required.');
-      return;
-    }
-
-    final avatar = _avatarUrl.text.trim();
-    final avatarUri = Uri.tryParse(avatar);
-    if (avatar.isNotEmpty &&
-        (avatarUri == null ||
-            !avatarUri.hasScheme ||
-            !['https', 'http'].contains(avatarUri.scheme))) {
-      _showMessage('Enter a valid avatar URL.');
-      return;
-    }
-
-    final country = _country.text.trim().toUpperCase();
-    if (country.isNotEmpty && !RegExp(r'^[A-Z]{2}$').hasMatch(country)) {
-      _showMessage('Country must be a two-letter code, such as NG.');
-      return;
-    }
-
-    setState(() {
-      _savingProfile = true;
-      _profileNotice = 'Saving your MAX Account profile…';
-    });
-
-    try {
-      final changes = <String, dynamic>{
-        'displayName': name,
-        if (avatar.isNotEmpty) 'avatarUrl': avatar,
-        if (country.isNotEmpty) 'country': country,
-        if (_language.text.trim().isNotEmpty)
-          'language': _language.text.trim(),
-        if (_timezone.text.trim().isNotEmpty)
-          'timezone': _timezone.text.trim(),
-      };
-      await _api.updateProfile(changes);
-
-      final previous = MaxAuthService.instance.user;
-      if (previous != null) {
-        MaxAuthService.instance.user = MaxUser(
-          id: previous.id,
-          name: name,
-          email: previous.email,
-          picture: avatar.isEmpty ? previous.picture : avatar,
-          betaTesterApproved: previous.betaTesterApproved,
-        );
-      }
-
-      if (mounted) {
-        setState(() => _profileNotice = 'Profile saved to MAX Auth.');
-      }
-    } catch (error) {
-      if (mounted) setState(() => _profileNotice = 'Profile was not saved: $error');
-    } finally {
-      if (mounted) setState(() => _savingProfile = false);
-    }
-  }
-
-  Future<void> _saveAiProfile() async {
-    if (_savingAiProfile) return;
-
-    Map<String, dynamic> preferences;
-    try {
-      final decoded = jsonDecode(_preferencesJson.text.trim().isEmpty
-          ? '{}'
-          : _preferencesJson.text);
-      if (decoded is! Map) {
-        throw const FormatException('Preferences must be a JSON object.');
-      }
-      preferences = Map<String, dynamic>.from(decoded);
-    } on FormatException catch (error) {
-      _showMessage('Preferences JSON is invalid: ${error.message}');
-      return;
-    }
-
-    setState(() {
-      _savingAiProfile = true;
-      _aiProfileNotice = 'Saving your MAX AI profile…';
-    });
-
-    try {
-      await _api.updateAiProfile({
-        'interests': _splitValues(_interests.text),
-        'languages': _splitValues(_languages.text),
-        'connectedServices': _splitValues(_connectedServices.text),
-        'preferences': preferences,
-      });
-      if (mounted) {
-        setState(() => _aiProfileNotice = 'Personalisation saved to MAX Auth.');
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _aiProfileNotice = 'Personalisation was not saved: $error');
-      }
-    } finally {
-      if (mounted) setState(() => _savingAiProfile = false);
     }
   }
 
@@ -299,21 +187,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _textField(
-    String label,
-    TextEditingController controller, {
-    String? hint,
-    TextInputType? keyboardType,
-  }) {
+  Widget _readOnlyField(String label, TextEditingController controller) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
         controller: controller,
-        keyboardType: keyboardType,
+        readOnly: true,
         decoration: InputDecoration(
           labelText: label,
-          hintText: hint,
           isDense: true,
+          suffixIcon: const Icon(Icons.lock_outline, size: 16),
         ),
       ),
     );
@@ -343,7 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _section(
                   'Account',
-                  'Your MAX identity and profile are managed by MAX Auth.',
+                  'Your MAX identity and profile are read from MAX Auth.',
                   [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -362,43 +245,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: const TextStyle(color: Colors.white54),
                       ),
                     ),
-                    _textField('Display name', _displayName),
-                    _textField(
-                      'Avatar URL',
-                      _avatarUrl,
-                      hint: 'https://…',
-                      keyboardType: TextInputType.url,
-                    ),
+                    _readOnlyField('Display name', _displayName),
+                    _readOnlyField('Avatar URL', _avatarUrl),
                     Row(
                       children: [
-                        Expanded(
-                          child: _textField(
-                            'Country code',
-                            _country,
-                            hint: 'NG',
-                          ),
-                        ),
+                        Expanded(child: _readOnlyField('Country', _country)),
                         const SizedBox(width: 10),
-                        Expanded(
-                          child: _textField(
-                            'Language',
-                            _language,
-                            hint: 'en',
-                          ),
-                        ),
+                        Expanded(child: _readOnlyField('Language', _language)),
                       ],
                     ),
-                    _textField('Time zone', _timezone, hint: 'Africa/Lagos'),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _savingProfile ? null : _saveProfile,
-                        child: Text(
-                          _savingProfile ? 'Saving…' : 'Save MAX Account profile',
-                        ),
-                      ),
+                    _readOnlyField('Time zone', _timezone),
+                    _notice(_profileError),
+                    const Text(
+                      'Profile editing is not enabled for this native OAuth client yet. MAX Auth currently reserves profile:write for its existing official webchat client.',
+                      style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                     ),
-                    _notice(_profileNotice ?? _profileError),
                   ],
                 ),
                 _section(
@@ -410,7 +271,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       leading: Icon(Icons.workspace_premium_outlined),
                       title: Text('MAX Free'),
                       subtitle: Text(
-                        'Subscription details and billing management are not currently exposed by the MAX API.',
+                        'The current MAX API does not expose subscription or billing details. No upgrade or billing status is assumed.',
                         style: TextStyle(color: Colors.white54, fontSize: 12),
                       ),
                     ),
@@ -418,45 +279,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _section(
                   'Personalisation',
-                  'These preferences are saved to your MAX Auth AI profile.',
+                  'Your MAX AI profile is read from MAX Auth.',
                   [
-                    _textField(
-                      'Interests',
-                      _interests,
-                      hint: 'Technology, learning, music',
-                    ),
-                    _textField(
-                      'Preferred languages',
-                      _languages,
-                      hint: 'English, Yoruba',
-                    ),
-                    _textField(
-                      'Connected MAX services',
-                      _connectedServices,
-                      hint: 'MAX AI, MAX Home',
-                    ),
+                    _readOnlyField('Interests', _interests),
+                    _readOnlyField('Preferred languages', _languages),
+                    _readOnlyField('Connected MAX services', _connectedServices),
                     TextField(
                       controller: _preferencesJson,
+                      readOnly: true,
                       minLines: 3,
                       maxLines: 7,
                       style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                       decoration: const InputDecoration(
                         labelText: 'Additional preferences (JSON)',
-                        hintText: '{"responseStyle":"clear and concise"}',
                         alignLabelWithHint: true,
+                        suffixIcon: Icon(Icons.lock_outline, size: 16),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _savingAiProfile ? null : _saveAiProfile,
-                        child: Text(
-                          _savingAiProfile ? 'Saving…' : 'Save personalisation',
-                        ),
-                      ),
+                    _notice(_aiProfileError),
+                    const Text(
+                      'Cloud personalisation editing requires the profile:write permission, which is not currently granted to this app client.',
+                      style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                     ),
-                    _notice(_aiProfileNotice),
                     const Divider(height: 24, color: Color(0xFF29292F)),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -603,7 +447,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _section(
                   'Notifications',
-                  'Choose the account alert preferences saved on this device.',
+                  'Choose account alert preferences saved on this device.',
                   [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -626,7 +470,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                     const Text(
-                      'Push delivery is not connected in this Android build yet. These settings store your preferences; they do not claim that notifications are being delivered.',
+                      'Push delivery is not connected in this Android build. These controls store preferences only.',
                       style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                     ),
                   ],
@@ -640,7 +484,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       leading: const Icon(Icons.memory_outlined),
                       title: const Text('Manage MAX Memory'),
                       subtitle: const Text(
-                        'Review and forget memories saved to your MAX Account.',
+                        'Review saved details associated with your MAX Account.',
                         style: TextStyle(color: Colors.white54, fontSize: 12),
                       ),
                       trailing: const Icon(Icons.chevron_right),
