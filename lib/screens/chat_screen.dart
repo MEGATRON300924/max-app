@@ -133,7 +133,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     for (final id in ids) {
       try {
         await _api.deleteConversation(id);
-      } catch (_) {
+      } catch (error) {
+        if (error is MaxApiException && error.statusCode == 404) {
+          continue;
+        }
         // Keep failed cleanup IDs for the next launch or sign-out attempt.
         pending.add(id);
       }
@@ -148,8 +151,12 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       await _api.deleteConversation(id);
       await _untrackTemporaryConversation(id);
     } catch (error) {
-      // The pending ID remains persisted and will be retried on the next launch.
-      if (mounted) setState(() => _error = 'Temporary chat cleanup is pending: $error');
+      if (error is MaxApiException && error.statusCode == 404) {
+        await _untrackTemporaryConversation(id);
+      } else if (mounted) {
+        // The pending ID remains persisted and will be retried on the next launch.
+        setState(() => _error = 'Temporary chat cleanup is pending: $error');
+      }
     }
     _conversationId = null;
     _temporaryConversation = false;
