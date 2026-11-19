@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:max_ai/config/app_config.dart';
 import 'package:max_ai/models/chat_message.dart';
