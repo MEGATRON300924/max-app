@@ -60,6 +60,6 @@ class ChatMessage {
   String? artifactMime;
   String? artifactName;
 
-  bool get isUser => role == 'user';
+  bool get isUser => role.toLowerCase() == 'user';
   bool get hasArtifact => artifactBytes != null;
 }
