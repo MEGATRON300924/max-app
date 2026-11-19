@@ -119,7 +119,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         ..._providers.map((provider) {
           final key = provider['id']!.replaceAll(RegExp(r'[^a-z0-9]'), '');
           final linked = _items.where((account) => _providerId(account) == key).toList();
-          final isConnected = linked.isNotEmpty;
+          final account = linked.isEmpty ? null : linked.first;
+          final status = account?['status']?.toString().toLowerCase() ??
+              (account?['connected'] == true ? 'connected' : 'unknown');
+          final needsReauth = status == 'reauth_required';
+          final isConnected = status == 'connected';
           return Container(
             margin: const EdgeInsets.only(bottom: 9),
             padding: const EdgeInsets.all(14),
@@ -150,12 +154,28 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     Text(
                       _connectorMessage != null
                           ? 'Status unavailable'
-                          : isConnected ? 'Linked' : 'Not connected',
+                          : needsReauth
+                              ? 'Reconnect required'
+                              : isConnected
+                                  ? 'Linked'
+                                  : 'Not connected',
                       style: TextStyle(
                         fontSize: 11,
-                        color: isConnected ? const Color(0xFF86EFAC) : Colors.white38,
+                        color: needsReauth
+                            ? const Color(0xFFFBBF24)
+                            : isConnected
+                                ? const Color(0xFF86EFAC)
+                                : Colors.white38,
                       ),
                     ),
+                    if (needsReauth) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Provider authorisation is no longer valid.',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(color: Colors.white38, fontSize: 10),
+                      ),
+                    ],
                     const SizedBox(height: 7),
                     OutlinedButton(
                       onPressed: _openConnectionManager,
