@@ -41,52 +41,8 @@ jobs:
       - name: Generate Android project files
         run: flutter create --platforms=android --org ng.name.maxai --project-name max_chat .
 
-      - name: Validate Android identity and configure AppAuth
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          gradle_files = [
-              Path("android/app/build.gradle.kts"),
-              Path("android/app/build.gradle"),
-          ]
-          gradle_file = next((path for path in gradle_files if path.is_file()), None)
-          if gradle_file is None:
-              raise SystemExit("Flutter did not generate an Android app Gradle file.")
-
-          source = gradle_file.read_text()
-          if "appAuthRedirectScheme" not in source:
-              if gradle_file.suffix == ".kts":
-                  placeholder = 'manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"'
-              else:
-                  placeholder = 'manifestPlaceholders += [appAuthRedirectScheme: "ng.name.maxai.maxchat"]'
-              source, count = re.subn(
-                  r"defaultConfig\s*\{",
-                  lambda match: match.group(0) + "\n        " + placeholder,
-                  source,
-                  count=1,
-              )
-              if count != 1:
-                  raise SystemExit("Could not find the Android defaultConfig block.")
-              gradle_file.write_text(source)
-
-          if "ng.name.maxai.max_chat" not in source:
-              raise SystemExit("Unexpected Android application ID; expected ng.name.maxai.max_chat.")
-
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          if not manifest.is_file():
-              raise SystemExit("Flutter did not generate AndroidManifest.xml.")
-          manifest_source = manifest.read_text()
-          manifest_source = re.sub(
-              r'android:label="[^"]+"',
-              'android:label="Max AI"',
-              manifest_source,
-              count=1,
-          )
-          manifest.write_text(manifest_source)
-          PY
+      - name: Validate Android identity and Gradle configuration
+        run: python3 tool/validate_android_project.py
 
       - name: Resolve dependencies
         run: flutter pub get
