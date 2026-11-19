@@ -47,6 +47,9 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      - name: Verify MAX Auth public client registration
+        run: python3 tool/validate_oauth_client.py
+
       - name: Generate Android launcher icons
         run: dart run flutter_launcher_icons
 
