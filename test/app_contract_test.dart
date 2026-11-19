@@ -89,6 +89,20 @@ void main() {
   });
 
   group('ChatMessage', () {
+    test('parses saved cloud image attachments', () {
+      final attachment = ChatAttachment.fromJson({
+        'id': 'attachment-1',
+        'name': 'diagram.png',
+        'type': 'image/png',
+        'url': 'https://res.cloudinary.com/example/image/authenticated/signed/v1/diagram.png',
+        'sizeBytes': 512,
+      });
+
+      expect(attachment.isImage, isTrue);
+      expect(attachment.name, 'diagram.png');
+      expect(attachment.sizeBytes, 512);
+    });
+
     test('keeps message attachments and response metadata together', () {
       final attachment = PlatformFile(
         name: 'notes.txt',
