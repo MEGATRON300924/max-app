@@ -148,6 +148,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _openMaxChat() async {
+    final opened = await launchUrl(
+      Uri.parse('https://chat.max-ai.name.ng'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) _showMessage('Could not open MAX Chat.');
+  }
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -264,6 +272,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Profile editing is not enabled for this native OAuth client yet. MAX Auth currently reserves profile:write for its existing official webchat client.',
                       style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                     ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _openMaxChat,
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Edit profile in MAX Chat'),
+                      ),
+                    ),
                   ],
                 ),
                 _section(
@@ -304,6 +320,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Text(
                       'Cloud personalisation editing requires the profile:write permission, which is not currently granted to this app client.',
                       style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _openMaxChat,
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Manage personalisation in MAX Chat'),
+                      ),
                     ),
                     const Divider(height: 24, color: Color(0xFF29292F)),
                     SwitchListTile(
