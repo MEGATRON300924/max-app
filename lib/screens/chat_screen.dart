@@ -42,18 +42,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
     // A temporary conversation is deleted at the next launch, so disabling
     // history does not leave a permanent cloud transcript behind.
-    final previousTemporary = await MaxPreferences.getString(
-      'temporaryConversationId',
-      fallback: '',
-    );
-    if (previousTemporary.isNotEmpty) {
-      try {
-        await _api.deleteConversation(previousTemporary);
-      } catch (_) {
-        // It may already have been deleted or the network may be unavailable.
-      }
-      await MaxPreferences.set('temporaryConversationId', '');
-    }
+    await _cleanupTemporaryConversations();
 
     final historyEnabled = await MaxPreferences.getBool(
       'conversationHistory',
@@ -92,12 +81,69 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     }catch(e){_error=e.toString();}
     if(mounted)setState(()=>_loading=false);
   }
+  Future<List<String>> _temporaryConversationIds() async {
+    final raw = await MaxPreferences.getString(
+      'temporaryConversationIds',
+      fallback: '',
+    );
+    return raw
+        .split('|')
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
+  Future<void> _saveTemporaryConversationIds(List<String> ids) async {
+    await MaxPreferences.set('temporaryConversationIds', ids.join('|'));
+  }
+
+  Future<void> _trackTemporaryConversation(String id) async {
+    final ids = await _temporaryConversationIds();
+    if (!ids.contains(id)) ids.add(id);
+    await _saveTemporaryConversationIds(ids);
+  }
+
+  Future<void> _untrackTemporaryConversation(String id) async {
+    final ids = await _temporaryConversationIds();
+    ids.remove(id);
+    await _saveTemporaryConversationIds(ids);
+  }
+
+  Future<void> _cleanupTemporaryConversations() async {
+    final ids = await _temporaryConversationIds();
+    final pending = <String>[];
+    for (final id in ids) {
+      try {
+        await _api.deleteConversation(id);
+      } catch (_) {
+        // Keep failed cleanup IDs for the next launch or sign-out attempt.
+        pending.add(id);
+      }
+    }
+    await _saveTemporaryConversationIds(pending);
+  }
+
+  Future<void> _deleteCurrentTemporaryConversation() async {
+    final id = _conversationId;
+    if (id == null || id.isEmpty || !_temporaryConversation) return;
+    try {
+      await _api.deleteConversation(id);
+      await _untrackTemporaryConversation(id);
+    } catch (error) {
+      // The pending ID remains persisted and will be retried on the next launch.
+      if (mounted) setState(() => _error = 'Temporary chat cleanup is pending: $error');
+    }
+    _conversationId = null;
+    _temporaryConversation = false;
+  }
+
   Future<void> _newChat() async {
     if (_sending) return;
     setState(() => _loading = true);
 
     if (_temporaryConversation) {
-      await _deleteTemporaryConversation();
+      await _deleteCurrentTemporaryConversation();
     }
 
     final historyEnabled = await MaxPreferences.getBool(
@@ -141,7 +187,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         // Best-effort cleanup; the next app launch retries using the stored ID.
       }
     }
-    await MaxPreferences.set('temporaryConversationId', '');
+    await _untrackTemporaryConversation(_conversationId ?? '');
     _conversationId = null;
     _temporaryConversation = false;
   }
@@ -312,7 +358,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         }
         if (!saveHistory) {
           _temporaryConversation = true;
-          await MaxPreferences.set('temporaryConversationId', _conversationId!);
+          await _trackTemporaryConversation(_conversationId!);
         } else {
           await _refreshConversations();
         }
@@ -652,7 +698,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         _nav(context,Icons.image_outlined,'Images',()=>_workspace(context,'images')),
         if(user?.betaTesterApproved==true&&_betaFeatures)_nav(context,Icons.science_outlined,'Beta Tester Tools',()=>_workspace(context,'beta-tools')),
         const Spacer(),_nav(context,Icons.tune,'Settings',(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen())).then((_)=>_handleSettingsReturned());}),
-        _nav(context,Icons.logout,'Sign out',()async{Navigator.pop(context);await widget.onSignOut();}),const SizedBox(height:12),
+        _nav(context,Icons.logout,'Sign out',()async{Navigator.pop(context);await _signOut();}),const SizedBox(height:12),
       ]))),
       body:Column(children:[
         Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_messages.isEmpty
