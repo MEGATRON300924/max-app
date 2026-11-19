@@ -42,7 +42,7 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 - MAX Auth sign-in, session restoration, refresh-token rotation handling and sign-out.
 - MAX Backend conversations, cloud history, temporary no-history sessions and streamed assistant responses.
 - Conversation search, rename, delete and share/export.
-- Confirmation-gated tool execution and connected-account authorization.
+- Confirmation-gated tool execution and provider authorization links, with connection management handed off to MAX Chat until native OAuth connection scopes/endpoints are available.
 - Image understanding, PDF page rendering and supported text/code attachments.
 - Signed Cloudinary image uploads linked to saved messages, with cloud attachment previews and a conversation image library.
 - Generated images and files with native preview and share/save.
