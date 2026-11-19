@@ -39,11 +39,11 @@ jobs:
           kotlin = Path("android/app/build.gradle.kts")
           if groovy.exists():
               s = groovy.read_text()
-              s = s.replace('defaultConfig {', 'defaultConfig { + chr(10) +         applicationId "ng.name.maxai.max_chat" + chr(10) +         manifestPlaceholders = [appAuthRedirectScheme: "ng.name.maxai.maxchat"]', 1)
+              s = s.replace('defaultConfig {', 'defaultConfig {' + chr(10) + '        applicationId "ng.name.maxai.max_chat"' + chr(10) + '        manifestPlaceholders = [appAuthRedirectScheme: "ng.name.maxai.maxchat"]', 1)
               groovy.write_text(s)
           elif kotlin.exists():
               s = kotlin.read_text()
-              s = s.replace('defaultConfig {', 'defaultConfig { + chr(10) +         applicationId = "ng.name.maxai.max_chat" + chr(10) +         manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"', 1)
+              s = s.replace('defaultConfig {', 'defaultConfig {' + chr(10) + '        applicationId = "ng.name.maxai.max_chat"' + chr(10) + '        manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"', 1)
               kotlin.write_text(s)
           PY
       - name: Install dependencies
