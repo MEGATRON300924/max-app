@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
-import '../models/chat_message.dart';
 import '../services/attachment_service.dart';
 import '../services/max_api.dart';
 
@@ -46,7 +45,7 @@ class ChatResponseService {
         ? null
         : await MaxAttachmentService.prepare(attachments);
     final contextualPrompt = prepared != null && prepared.fileContext.isNotEmpty
-        ? '$prompt\\n\\n[Attached files supplied by the user]\\n${prepared.fileContext}'
+        ? '$prompt\n\n[Attached files supplied by the user]\n${prepared.fileContext}'
         : prompt;
     final boundedPrompt = contextualPrompt.length > 10000
         ? contextualPrompt.substring(0, 10000)
@@ -154,11 +153,11 @@ class ChatResponseService {
 
   bool _isImageGenerationRequest(String value) {
     final action = RegExp(
-      r'\\b(generate|create|make|draw|design|illustrate|render)\\b',
+      r'\b(generate|create|make|draw|design|illustrate|render)\b',
       caseSensitive: false,
     );
     final subject = RegExp(
-      r'\\b(image|picture|photo|illustration|artwork|wallpaper|logo|poster|thumbnail|visual)\\b',
+      r'\b(image|picture|photo|illustration|artwork|wallpaper|logo|poster|thumbnail|visual)\b',
       caseSensitive: false,
     );
     return action.hasMatch(value) && subject.hasMatch(value);
@@ -166,11 +165,11 @@ class ChatResponseService {
 
   bool _isFileGenerationRequest(String value) {
     final action = RegExp(
-      r'\\b(create|make|generate|build|package|export|write)\\b',
+      r'\b(create|make|generate|build|package|export|write)\b',
       caseSensitive: false,
     );
     final subject = RegExp(
-      r'\\b(file|files|pdf|docx|word document|xlsx|excel|spreadsheet|csv|html file|json file|text file)\\b',
+      r'\b(file|files|pdf|docx|word document|xlsx|excel|spreadsheet|csv|html file|json file|text file)\b',
       caseSensitive: false,
     );
     return action.hasMatch(value) && subject.hasMatch(value);
@@ -183,7 +182,7 @@ class ChatResponseService {
       return value
           .map((item) => _normalizeReply(item, depth + 1))
           .where((text) => text.isNotEmpty)
-          .join('\\n\\n');
+          .join('\n\n');
     }
     if (value is Map) {
       for (final key in [
