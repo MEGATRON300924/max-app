@@ -39,14 +39,17 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 ## Implemented native feature paths
 
 - MAX Auth sign-in, session restoration, refresh-token rotation handling and sign-out.
-- MAX Backend conversations, cloud history and streamed assistant responses.
+- MAX Backend conversations, cloud history, temporary no-history sessions and streamed assistant responses.
+- Conversation search, rename, delete and share/export.
 - Confirmation-gated tool execution and connected-account authorization.
 - Image understanding, PDF page rendering and supported text/code attachments.
+- Signed Cloudinary image uploads linked to saved messages, with cloud attachment previews and a conversation image library.
 - Generated images and files with native preview and share/save.
 - Native speech-to-text and ElevenLabs response playback.
 - MAX Auth profile and AI personalisation profile (read-only with current native OAuth grants).
 - MAX Home household overview and family-member display.
 - MAX Memory listing (read-only with current native OAuth grants).
+- MAX Home actions through the backend orchestrator with explicit confirmation cards.
 - Beta Tester Tools visibility for approved accounts.
 - Native settings for account profile, personalisation, appearance, voice and local notification preferences.
 
@@ -74,4 +77,4 @@ The native client currently requests the read scopes registered for it. The MAX 
 - MAX Auth Android client registration and real-device OAuth callback still require end-to-end verification.
 - Android push notification delivery is not connected. The settings screen stores preferences but does not claim notifications are being delivered.
 - The current MAX API does not expose subscription/billing details; the app must not invent a plan or offer a nonfunctional upgrade action.
-- The app has not been declared release-ready until CI passes and sign-in, streaming, tool confirmations, attachments, generated artifacts, voice, connectors, MAX Home and Memory are exercised on Android.
+- The app has not been declared release-ready until CI passes and sign-in, streaming, tool confirmations, image uploads, generated artifacts, voice, MAX Home and Memory are exercised on Android. Conversation history disabled uses temporary backend conversations that are tracked for deletion on new session, sign-out or next launch.
