@@ -38,6 +38,7 @@ void main() {
       expect(AppConfig.scopes, contains('memory:read'));
       expect(AppConfig.scopes, isNot(contains('profile:write')));
       expect(AppConfig.scopes, isNot(contains('memory:write')));
+      expect(AppConfig.scopes, isNot(contains('connected-apps:read')));
     });
   });
 
