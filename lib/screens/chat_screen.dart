@@ -352,31 +352,22 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if(mounted)setState(()=>_error='MAX could not open the connection page. ${e.toString().replaceFirst('Exception: ','')}');
     }
   }
-  Future<void> _verifyConnectionAndContinue(ChatMessage message,Map<String,dynamic> request)async{
-    final provider=(request['provider']??'').toString().toLowerCase();
-    try{
-      final accounts=await _api.connectedAccounts();
-      final linked=accounts.any((account){
-        final name=(account['provider']??account['providerId']??account['name']??'').toString().toLowerCase();
-        final status=(account['status']??'').toString().toLowerCase();
-        return name.contains(provider)&&account['connected']!=false&&status!='disconnected'&&status!='revoked';
-      });
-      if(!linked){
-        if(mounted)setState(()=>_error='I can’t see ${provider.toUpperCase()} connected to MAX Auth yet. Finish authorization, then check again.');
-        return;
-      }
-      final index=_messages.indexOf(message);
-      final originalPrompt=index>0?_messages[index-1].text:'';
-      message.connectionRequests.removeWhere((item)=>item['provider']==request['provider']);
-      if(mounted)setState(()=>_error=null);
-      if(originalPrompt.trim().isNotEmpty){
-        _input.value=TextEditingValue(text:originalPrompt,selection:TextSelection.collapsed(offset:originalPrompt.length));
-        await _send();
-      }else if(mounted){setState((){});}
-    }catch(e){
-      if(mounted)setState(()=>_error='MAX could not verify the connection yet. ${e.toString().replaceFirst('Exception: ','')}');
-    }
+  Future<void> _verifyConnectionAndContinue(
+    ChatMessage message,
+    Map<String, dynamic> request,
+  ) async {
+    final opened = await launchUrl(
+      Uri.parse('https://chat.max-ai.name.ng'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!mounted) return;
+    setState(() {
+      _error = opened
+          ? 'Finish connecting this service in MAX Chat. Native connector verification is not enabled for this OAuth client yet.'
+          : 'Could not open MAX Chat to finish this connection.';
+    });
   }
+
   Future<void> _runConfirmation(ChatMessage message,Map<String,dynamic> action)async{
     final id=action['id']?.toString()??'';
     if(id.isEmpty)return;
