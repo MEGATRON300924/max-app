@@ -36,15 +36,66 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
   late final VideoPlayerController _orbVideo;
   bool _orbVideoReady=false;
   Timer? _secondLineTimer;
-  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:8));_orbVideo=VideoPlayerController.asset('assets/max-orb.webm');_init();}
-  Future<void> _init()async{
-    try{await MaxAuthService.instance.initialize();await MaxUiPreferences.load();}
-    catch(e){_error=e.toString();}
-    if(!mounted)return;
-    setState(()=>_loading=false);
-    if(!MaxAuthService.instance.isSignedIn){_orbController.repeat();unawaited(_loadOrb());await _playIntroduction();}
+  @override
+  void initState() {
+    super.initState();
+    _orbController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    );
+    _orbVideo = VideoPlayerController.asset('assets/max-orb.webm');
+    _init();
   }
-  Future<void> _loadOrb()async{try{await _orbVideo.initialize();await _orbVideo.setLooping(true);await _orbVideo.setVolume(0);if(!mounted)return;setState(()=>_orbVideoReady=true);await _orbVideo.play();}catch(e){debugPrint('MAX Orb animation unavailable: $e');}}
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncOrbMotion();
+  }
+
+  void _syncOrbMotion() {
+    if (MaxAuthService.instance.isSignedIn ||
+        MediaQuery.of(context).disableAnimations) {
+      _orbController.stop();
+    } else if (!_orbController.isAnimating) {
+      _orbController.repeat();
+    }
+  }
+
+  Future<void> _init() async {
+    try {
+      await MaxAuthService.instance.initialize();
+      await MaxUiPreferences.load();
+    } catch (error) {
+      _error = error.toString();
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+    _syncOrbMotion();
+    if (!MaxAuthService.instance.isSignedIn) {
+      unawaited(_loadOrb());
+      await _playIntroduction();
+    }
+  }
+
+  Future<void> _loadOrb() async {
+    try {
+      if (!_orbVideo.value.isInitialized) {
+        await _orbVideo.initialize();
+      }
+      await _orbVideo.setLooping(true);
+      await _orbVideo.setVolume(0);
+      if (!mounted) return;
+      setState(() => _orbVideoReady = true);
+      if (MediaQuery.of(context).disableAnimations) {
+        if (_orbVideo.value.isPlaying) await _orbVideo.pause();
+      } else if (!_orbVideo.value.isPlaying) {
+        await _orbVideo.play();
+      }
+    } catch (error) {
+      debugPrint('MAX Orb animation unavailable: $error');
+    }
+  }
   Future<void> _playIntroduction()async{
     if(_introStarted||!mounted)return;
     _introStarted=true;
@@ -64,13 +115,31 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
       debugPrint('MAX introduction audio failed: $e');
     }
   }
-  Future<void> _signIn()async{
-    setState(()=>_busy=true);
-    try{await MaxAuthService.instance.signIn();await MaxUiPreferences.load();if(mounted)setState(()=>_error=null);}
-    catch(e){if(mounted)setState(()=>_error=e.toString());}
-    finally{if(mounted)setState(()=>_busy=false);}
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    try {
+      await MaxAuthService.instance.signIn();
+      await MaxUiPreferences.load();
+      await _introPlayer.stop();
+      if (_orbVideo.value.isInitialized) await _orbVideo.pause();
+      _orbController.stop();
+      if (mounted) setState(() => _error = null);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
-  Future<void> _signOut()async{await MaxAuthService.instance.signOut();await MaxUiPreferences.load();if(mounted)setState(()=>_error=null);}
+
+  Future<void> _signOut() async {
+    await MaxAuthService.instance.signOut();
+    await MaxUiPreferences.load();
+    if (!mounted) return;
+    setState(() => _error = null);
+    _syncOrbMotion();
+    unawaited(_loadOrb());
+    await _playIntroduction();
+  }
   Widget _orb(){
     return SizedBox(
       width:184,
