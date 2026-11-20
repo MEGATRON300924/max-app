@@ -76,14 +76,14 @@ class SseParser {
 
   push(chunk: string, final = false): Array<{name: string; data: string}> {
     this.pending += chunk;
-    const lines = this.pending.split(/\\r?\\n/);
+    const lines = this.pending.split(/\r?\n/);
     this.pending = final ? '' : (lines.pop() ?? '');
     if (final && this.pending) lines.push(this.pending);
 
     const events: Array<{name: string; data: string}> = [];
     const flush = () => {
       if (this.dataLines.length > 0) {
-        events.push({name: this.eventName, data: this.dataLines.join('\\n')});
+        events.push({name: this.eventName, data: this.dataLines.join('\n')});
       }
       this.eventName = 'message';
       this.dataLines = [];
