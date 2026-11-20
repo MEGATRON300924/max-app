@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "validate:oauth": "node tool/validate-oauth-client.mjs"
+    "validate:oauth": "node tool/validate-oauth-client.mjs",
+    "prestart": "node tool/prepare-native-assets.mjs",
+    "preandroid": "node tool/prepare-native-assets.mjs"
   },
   "dependencies": {
     "@react-native-community/netinfo": "^11.4.1",
