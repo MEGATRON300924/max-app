@@ -222,7 +222,7 @@ function AppRoot(): React.JSX.Element {
         {id: assistantId, role: 'assistant', content: ''},
       ]);
 
-      const deviceId = await maxNotificationService.getDeviceId(user.id);
+      const deviceId = await maxNotificationService.getDeviceId(user.id).catch(() => undefined);
       await maxApi.sendMessage(activeConversationId, content, {
         onText: delta => {
           setActivity(null);
