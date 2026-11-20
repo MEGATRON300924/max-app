@@ -490,3 +490,11 @@ class MaxApi {
 
   void dispose() => _client.close();
 }
+
+/// A single Server-Sent Event decoded from the MAX streaming response.
+class _SseEvent {
+  const _SseEvent(this.name, this.data);
+
+  final String name;
+  final String data;
+}
