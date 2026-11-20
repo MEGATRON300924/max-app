@@ -383,7 +383,11 @@ function AppRoot(): React.JSX.Element {
                 ListFooterComponent={
                   sending ? (
                     <View style={styles.activityRow}>
-                      <ActivityIndicator size="small" color={COLORS.accent} />
+                      {activity?.kind === 'connecting_to_max_home' ? (
+                        <Image source={require('./assets/max_home.png')} style={styles.activityLogo} />
+                      ) : (
+                        <ActivityIndicator size="small" color={COLORS.accent} />
+                      )}
                       <Text style={styles.activityText}>{activityText(activity)}</Text>
                     </View>
                   ) : null
@@ -592,6 +596,7 @@ const styles = StyleSheet.create({
   messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
   activityRow: {flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 36, paddingTop: 4},
   activityText: {fontSize: 12, color: COLORS.muted},
+  activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border},
   composer: {minHeight: 52, maxHeight: 140, flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, backgroundColor: COLORS.surface, padding: 7},
   input: {flex: 1, color: COLORS.text, fontSize: 15, maxHeight: 120, paddingHorizontal: 9, paddingTop: 9, paddingBottom: 8},
