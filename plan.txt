@@ -1,0 +1,62 @@
+# MAX AI React Native Migration Plan
+
+Last updated: 2026-11-20
+
+## Confirmed architecture decisions
+
+- Repository: keep using MEGATRON300924/max-app.
+- Mobile framework: React Native + TypeScript; not a WebView wrapper.
+- Android package: com.maxai.ttfl.
+- Identity: secure native MAX identity service; no raw token sharing with other MAX apps.
+- Hotword: opt-in, subject to Android/OEM background limits.
+- Activity indicators: shared design and event contract for mobile and MAX Chat webchat.
+- Minimum Android version: API 26 (Android 8.0).
+- Notifications: MAX-owned backend/gateway; no Firebase dependency. Android background delivery constraints must be respected.
+
+## Current implementation branch
+
+- Branch: feat/max-ai-react-native
+- Base commit: 2d40096c888863839d06d47760751f2f31bcaf4c
+- Reference repositories max-chat and max-home-app remain untouched.
+
+## Completed in this phase
+
+- Created the React Native migration branch.
+- Added a React Native 0.88.1 / React 19.3 TypeScript application under mobile/.
+- Added MAX Auth Authorization Code + PKCE service with secure Keychain/Android Keystore storage and single-flight refresh.
+- Added MAX Backend conversation API client and incremental SSE event parsing.
+- Added initial native chat, conversation drawer, account profile and settings shell.
+- Added Android Gradle project configuration with minSdk 26, compileSdk 37, targetSdk 36 and final package ID.
+- Added Windows Android build scripts and the official Gradle wrapper bootstrap payload.
+- Added initial configuration contract tests.
+
+## Important integration gates
+
+- The existing native OAuth client currently documents the old redirect URI ng.name.maxai.maxchat:/oauthredirect. The new URI com.maxai.ttfl:/oauthredirect must be registered/verified in MAX Auth before native sign-in can be considered verified.
+- The existing MAX Backend conversation endpoints are reused. Do not create a second AI backend.
+- Mobile activity UI consumes actual activity/tool-progress SSE events. The backend must emit the agreed event contract before those detailed states can appear; do not fabricate progress.
+- MAX Notifications is not yet implemented. The approved direction is a central MAX backend notification service/gateway with a native Android receiver and reconnect/queue fallback.
+- MAX Home cross-app identity and pending home-creation handoff are not yet implemented.
+- Webchat parity is not yet complete; inspect and port the actual max-chat UI/assets before declaring visual parity.
+
+## Next work
+
+1. Verify and register the Android MAX Auth redirect URI for client max_client_MK-upBUW5g5FTqiI.
+2. Finish Android bootstrap and dependency lockfile, then run TypeScript, ESLint, Jest and Gradle debug build.
+3. Inspect the actual MAX Chat web UI and port its layout, icons, typography, message actions and composer.
+4. Port attachments, image/PDF handling, artifact preview/download and ElevenLabs voice playback.
+5. Implement the MAX identity bound service with package-signature verification and scoped capability exchange; never export refresh tokens.
+6. Implement the central MAX Notifications backend/gateway and native notification receiver.
+7. Implement opt-in hotword/default-assistant support with API 26+ graceful degradation.
+8. Implement MAX Home capability calls and persistent pending home-creation handoff.
+9. Add real-device regression tests on API 26 and current Android versions; only then prepare a release build.
+
+## Quality gates before release
+
+- npm run typecheck
+- npm run lint
+- npm test -- --runInBand
+- Android debug and release Gradle builds
+- OAuth sign-in, refresh-token rotation, sign-out and account-profile checks on a real device
+- Chat history, streaming, activity events, file transfers, voice, MAX Home and notifications tested end-to-end
+- Battery/background tests and Android API 26+ compatibility checks
