@@ -22,7 +22,7 @@ This repository contains the standalone Flutter application **Max AI**. It is a 
 
 The client ID is public and is not a client secret. The redirect URI must be registered exactly on this separate Android public client in MAX Auth. Do not reuse the webchat client or change its web redirect.
 
-Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`, `email:read`, `account:read`, `identity:read`, and `memory:read`.
+Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`, `email:read`, `account:read`, `identity:read`, `memory:read`, and `connected-apps:read`. The last scope must also be explicitly granted to the Android public client in MAX Auth; requesting it here does not grant it.
 
 ## Architecture
 
@@ -73,7 +73,7 @@ flutter build apk --release --dart-define=MAX_AI_ANDROID_CLIENT_ID=max_client_MK
 
 ## OAuth permissions and integration limits
 
-The native client currently requests the read scopes registered for it. The MAX Auth source reserves `profile:write` for the existing official webchat client, so profile/AI-profile editing is intentionally read-only here. Memory deletion requires `memory:write`, and connected-service status requires `connected-apps:read`; native connector connect/disconnect endpoints are not yet exposed for this OAuth client. The app does not bypass these controls or reuse the webchat client ID.
+The native client requests read scopes only. The MAX Auth source reserves `profile:write` for the existing official webchat client, so profile/AI-profile editing is intentionally read-only here. Memory deletion requires `memory:write`, and connected-service status requires `connected-apps:read`; that permission must be granted in the Android client's MAX Auth registration before the screen can load connection status. Native connector connect/disconnect endpoints are not yet exposed for this OAuth client. The app does not bypass these controls or reuse the webchat client ID.
 
 ## Explicit integration limits
 
