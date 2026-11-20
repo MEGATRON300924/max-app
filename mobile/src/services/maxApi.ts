@@ -51,7 +51,7 @@ export function normalizeActivity(value: unknown, eventName = ''): MaxActivity |
   const service = String(item.service ?? item.target ?? item.integration ?? '').toLowerCase();
   const status = String(item.status ?? '').toLowerCase();
   if (event === 'connection_status' && service.includes('max_home')
-      && (status === 'connecting' || status === 'connected' || status === 'working')) {
+      && (status === 'connecting' || status === 'working')) {
     return {kind: 'connecting_to_max_home', label: typeof item.label === 'string' ? item.label : undefined};
   }
   const rawKind = event === 'tool_progress'
@@ -134,7 +134,7 @@ export class MaxApi {
   private async request(path: string, init: RequestInit = {}): Promise<unknown> {
     const response = await fetch(apiUrl(AppConfig.backendBase, path), {
       ...init,
-      headers: {...await this.headers(), ...(init.headers ?? {})},
+      headers: await this.headers(),
     });
     const payload: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
