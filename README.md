@@ -22,7 +22,7 @@ This repository contains the standalone Flutter application **Max AI**. It is a 
 
 The client ID is public and is not a client secret. The redirect URI must be registered exactly on this separate Android public client in MAX Auth. Do not reuse the webchat client or change its web redirect.
 
-Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`, `email:read`, `account:read`, `identity:read`, `memory:read`, and `connected-apps:read`. The last scope must also be explicitly granted to the Android public client in MAX Auth; requesting it here does not grant it.
+Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`, `email:read`, `account:read`, `identity:read`, and `memory:read`. `connected-apps:read` is deliberately not requested until it is granted to the Android public client in MAX Auth; this avoids making sign-in depend on an ungranted permission.
 
 ## Architecture
 
