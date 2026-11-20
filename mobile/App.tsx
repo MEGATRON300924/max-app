@@ -107,7 +107,21 @@ function AppRoot(): React.JSX.Element {
       return () => { active = false; };
     }
     maxNotificationService.isEnabledForUser(user.id)
-      .then(enabled => { if (active) setNotificationsEnabled(enabled); })
+      .then(async enabled => {
+        if (!active) return;
+        setNotificationsEnabled(enabled);
+        if (enabled) {
+          try {
+            await maxNotificationService.enable(user.id);
+          } catch (error) {
+            if (active) {
+              setToast(error instanceof Error
+                ? error.message
+                : 'MAX background notifications could not reconnect.');
+            }
+          }
+        }
+      })
       .catch(() => { if (active) setNotificationsEnabled(false); });
     return () => { active = false; };
   }, [user]);
