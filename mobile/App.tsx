@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -42,7 +42,7 @@ function makeId(): string {
 }
 
 function initials(name: string): string {
-  return name.trim().split(/\\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase() || 'M';
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase() || 'M';
 }
 
 function activityText(activity: MaxActivity | null): string {
@@ -368,7 +368,6 @@ function AppRoot(): React.JSX.Element {
 
         <Modal visible={drawerOpen} animationType="fade" transparent onRequestClose={() => setDrawerOpen(false)}>
           <View style={styles.modalBackdrop}>
-            <Pressable style={styles.modalDismiss} onPress={() => setDrawerOpen(false)} />
             <View style={styles.drawer}>
               <View style={styles.drawerHeader}>
                 <Text style={styles.drawerTitle}>MAX AI</Text>
@@ -409,6 +408,7 @@ function AppRoot(): React.JSX.Element {
                 </Pressable>
               </View>
             </View>
+            <Pressable style={styles.modalDismiss} onPress={() => setDrawerOpen(false)} />
           </View>
         </Modal>
       </SafeAreaView>
