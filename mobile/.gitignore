@@ -6,3 +6,4 @@ android/gradle/wrapper/gradle-wrapper.jar
 android/local.properties
 *.keystore
 *.jks
+assets/max_home.png
