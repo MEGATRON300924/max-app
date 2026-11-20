@@ -23,14 +23,14 @@ def fail(message: str) -> None:
 def configure_compile_sdk(source: str, gradle_file: Path) -> str:
     if gradle_file.suffix == ".kts":
         pattern = re.compile(
-            r"(?m)^(\\s*)compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)\\s*$"
+            r"(?m)^(\s*)compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)\s*$"
         )
-        replacement = rf"\\g<1>compileSdk = {EXPECTED_COMPILE_SDK}"
+        replacement = rf"\g<1>compileSdk = {EXPECTED_COMPILE_SDK}"
     else:
         pattern = re.compile(
-            r"(?m)^(\\s*)compileSdkVersion\\s+(?:flutter\\.compileSdkVersion|\\d+)\\s*$"
+            r"(?m)^(\s*)compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)\s*$"
         )
-        replacement = rf"\\g<1>compileSdkVersion {EXPECTED_COMPILE_SDK}"
+        replacement = rf"\g<1>compileSdkVersion {EXPECTED_COMPILE_SDK}"
 
     source, count = pattern.subn(replacement, source, count=1)
     if count != 1:
@@ -54,7 +54,7 @@ def main() -> None:
     source = configure_compile_sdk(source, gradle_file)
 
     app_id_match = re.search(
-        r'applicationId\\s*(?:=\\s*)?["\\']([^"\\']+)["\\']',
+        r'applicationId\s*(?:=\s*)?["\']([^"\']+)["\']',
         source,
     )
     if app_id_match is None:
@@ -77,8 +77,8 @@ def main() -> None:
                 f'"{EXPECTED_REDIRECT_SCHEME}"]'
             )
         source, count = re.subn(
-            r"defaultConfig\\s*\\{",
-            lambda match: match.group(0) + "\\n        " + placeholder,
+            r"defaultConfig\s*\{",
+            lambda match: match.group(0) + "\n        " + placeholder,
             source,
             count=1,
         )
@@ -92,12 +92,12 @@ def main() -> None:
 
     if gradle_file.suffix == ".kts":
         sdk_is_valid = re.search(
-            rf"(?m)^\\s*compileSdk\\s*=\\s*{EXPECTED_COMPILE_SDK}\\s*$",
+            rf"(?m)^\s*compileSdk\s*=\s*{EXPECTED_COMPILE_SDK}\s*$",
             source,
         )
     else:
         sdk_is_valid = re.search(
-            rf"(?m)^\\s*compileSdkVersion\\s+{EXPECTED_COMPILE_SDK}\\s*$",
+            rf"(?m)^\s*compileSdkVersion\s+{EXPECTED_COMPILE_SDK}\s*$",
             source,
         )
     if sdk_is_valid is None:
@@ -112,11 +112,11 @@ def main() -> None:
     for permission in REQUIRED_PERMISSIONS:
         if permission not in manifest_source:
             permission_tag = (
-                f'    <uses-permission android:name="{permission}" />\\n'
+                f'    <uses-permission android:name="{permission}" />\n'
             )
             manifest_source, count = re.subn(
-                r"(<application\\b)",
-                permission_tag + r"\\1",
+                r"(<application\b)",
+                permission_tag + r"\1",
                 manifest_source,
                 count=1,
             )
@@ -124,7 +124,7 @@ def main() -> None:
                 fail(f"Could not add required permission {permission}.")
 
     application_match = re.search(
-        r"<application\\b[^>]*>",
+        r"<application\b[^>]*>",
         manifest_source,
         flags=re.DOTALL,
     )
