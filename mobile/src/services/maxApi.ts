@@ -54,7 +54,9 @@ export function normalizeActivity(value: unknown, eventName = ''): MaxActivity |
       && (status === 'connecting' || status === 'connected' || status === 'working')) {
     return {kind: 'connecting_to_max_home', label: typeof item.label === 'string' ? item.label : undefined};
   }
-  const rawKind = String(item.kind ?? item.type ?? (event === 'tool_progress' ? event : item.status ?? event)).toLowerCase();
+  const rawKind = event === 'tool_progress'
+    ? 'tool_progress'
+    : String(item.kind ?? item.type ?? item.status ?? event).toLowerCase();
   const label = typeof item.label === 'string' ? item.label : undefined;
 
   if (rawKind === 'thinking') return {kind: 'thinking', label};
@@ -186,7 +188,8 @@ export class MaxApi {
     content: string,
     handlers: StreamHandlers,
   ): Promise<void> {
-    return new Promise(async (resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
+      void (async () => {
       try {
         const token = await maxAuth.getAccessToken();
         const xhr = new XMLHttpRequest();
@@ -265,6 +268,7 @@ export class MaxApi {
       } catch (error) {
         reject(error instanceof Error ? error : new Error('Unable to send your message.'));
       }
+      })();
     });
   }
 }
