@@ -73,7 +73,7 @@ class MaxNotificationService {
     }
     if (!bridge) throw new Error('The native MAX notification service is not available in this build.');
 
-    if (Platform.Version >= 33) {
+    if (Number(Platform.Version) >= 33) {
       const permission = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
       );
