@@ -13,10 +13,17 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
     throw "Java 17 is required. Install JDK 17 and configure JAVA_HOME."
 }
 
-if (-not (Test-Path "node_modules")) {
-    npm install --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) { throw "npm dependency installation failed." }
-}
+npm install --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "npm dependency installation failed." }
+
+npm run typecheck
+if ($LASTEXITCODE -ne 0) { throw "TypeScript typecheck failed." }
+
+npm run lint
+if ($LASTEXITCODE -ne 0) { throw "ESLint failed." }
+
+npm test -- --runInBand
+if ($LASTEXITCODE -ne 0) { throw "Jest tests failed." }
 
 & "$PSScriptRoot\prepare-android.ps1"
 if ($LASTEXITCODE -ne 0) { throw "Gradle wrapper preparation failed." }
