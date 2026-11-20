@@ -56,7 +56,8 @@ class MaxNotificationService {
     return Boolean(
       registration
       && registration.userId === userId
-      && Date.parse(registration.expiresAt) > Date.now(),
+      && registration.deviceId.length > 0
+      && registration.sessionKey.length >= 32,
     );
   }
 
@@ -83,20 +84,23 @@ class MaxNotificationService {
     }
 
     let registration = await this.readRegistration();
-    if (
-      !registration
-      || registration.userId !== userId
-      || Date.parse(registration.expiresAt) <= Date.now() + 60_000
-    ) {
-      if (registration?.deviceId && maxAuth.isSignedIn) {
-        try {
-          await maxApi.revokeDevice(registration.deviceId);
-        } catch {
-          // A stale registration must not prevent the user from creating a fresh one.
-        }
-      }
+    let sessionValidated = false;
 
-      const externalId = await this.externalDeviceId();
+    if (
+      registration
+      && registration.userId === userId
+      && Date.parse(registration.expiresAt) > Date.now() + 60_000
+    ) {
+      try {
+        await maxApi.heartbeatDevice(registration.deviceId, registration.sessionKey);
+        sessionValidated = true;
+      } catch {
+        sessionValidated = false;
+      }
+    }
+
+    if (!sessionValidated) {
+      const externalId = registration?.externalDeviceId || await this.externalDeviceId();
       const created = await maxApi.registerDevice(externalId);
       registration = {
         userId,
