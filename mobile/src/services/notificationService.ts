@@ -83,11 +83,11 @@ class MaxNotificationService {
     }
 
     let registration = await this.readRegistration();
-    const validForUser = registration
-      && registration.userId === userId
-      && Date.parse(registration.expiresAt) > Date.now() + 60_000;
-
-    if (!validForUser) {
+    if (
+      !registration
+      || registration.userId !== userId
+      || Date.parse(registration.expiresAt) <= Date.now() + 60_000
+    ) {
       if (registration?.deviceId && maxAuth.isSignedIn) {
         try {
           await maxApi.revokeDevice(registration.deviceId);
@@ -111,6 +111,8 @@ class MaxNotificationService {
         {service: SESSION_SERVICE},
       );
     }
+
+    if (!registration) throw new Error('MAX device registration could not be created.');
 
     try {
       await bridge.start(registration.deviceId, registration.sessionKey, registration.expiresAt);
