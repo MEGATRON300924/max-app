@@ -78,7 +78,7 @@ export function normalizeActivity(value: unknown, eventName = ''): MaxActivity |
   return null;
 }
 
-export class SseParser {
+export export class SseParser {
   private pending = '';
   private eventName = 'message';
   private dataLines: string[] = [];
