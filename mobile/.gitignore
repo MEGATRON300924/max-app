@@ -7,3 +7,5 @@ android/local.properties
 *.keystore
 *.jks
 assets/max_home.png
+assets/maxai-dark.png
+assets/*.svg
