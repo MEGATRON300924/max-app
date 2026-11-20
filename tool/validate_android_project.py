@@ -8,6 +8,7 @@ import sys
 EXPECTED_APPLICATION_ID = "ng.name.maxai.max_chat"
 EXPECTED_REDIRECT_SCHEME = "ng.name.maxai.maxchat"
 EXPECTED_LABEL = "Max AI"
+EXPECTED_COMPILE_SDK = 36
 REQUIRED_PERMISSIONS = (
     "android.permission.INTERNET",
     "android.permission.RECORD_AUDIO",
@@ -17,6 +18,27 @@ REQUIRED_PERMISSIONS = (
 def fail(message: str) -> None:
     print(f"Android project validation failed: {message}", file=sys.stderr)
     raise SystemExit(1)
+
+
+def configure_compile_sdk(source: str, gradle_file: Path) -> str:
+    if gradle_file.suffix == ".kts":
+        pattern = re.compile(
+            r"(?m)^(\s*)compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)\s*$"
+        )
+        replacement = rf"\g<1>compileSdk = {EXPECTED_COMPILE_SDK}"
+    else:
+        pattern = re.compile(
+            r"(?m)^(\s*)compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)\s*$"
+        )
+        replacement = rf"\g<1>compileSdkVersion {EXPECTED_COMPILE_SDK}"
+
+    source, count = pattern.subn(replacement, source, count=1)
+    if count != 1:
+        fail(
+            "Could not set the Android app compile SDK to "
+            f"{EXPECTED_COMPILE_SDK} in {gradle_file}."
+        )
+    return source
 
 
 def main() -> None:
@@ -29,6 +51,8 @@ def main() -> None:
         fail("Flutter did not generate an Android app Gradle file.")
 
     source = gradle_file.read_text(encoding="utf-8")
+    source = configure_compile_sdk(source, gradle_file)
+
     app_id_match = re.search(
         r'applicationId\s*(?:=\s*)?["\']([^"\']+)["\']',
         source,
@@ -60,12 +84,25 @@ def main() -> None:
         )
         if count != 1:
             fail("Could not find the defaultConfig block in Gradle.")
-        gradle_file.write_text(source, encoding="utf-8")
     elif EXPECTED_REDIRECT_SCHEME not in source:
         fail("AppAuth redirect scheme exists but does not match MAX Auth.")
 
     if source.count("appAuthRedirectScheme") != 1:
         fail("AppAuth redirect scheme must be declared exactly once.")
+
+    if gradle_file.suffix == ".kts":
+        sdk_is_valid = re.search(
+            rf"(?m)^\s*compileSdk\s*=\s*{EXPECTED_COMPILE_SDK}\s*$",
+            source,
+        )
+    else:
+        sdk_is_valid = re.search(
+            rf"(?m)^\s*compileSdkVersion\s+{EXPECTED_COMPILE_SDK}\s*$",
+            source,
+        )
+    if sdk_is_valid is None:
+        fail(f"Android app compile SDK must be {EXPECTED_COMPILE_SDK}.")
+    gradle_file.write_text(source, encoding="utf-8")
 
     manifest = Path("android/app/src/main/AndroidManifest.xml")
     if not manifest.is_file():
@@ -153,8 +190,9 @@ def main() -> None:
         fail("MainActivity is missing from the expected Kotlin package path.")
 
     print(
-        "Android identity, AppAuth redirect, network/microphone permissions, "
-        "secure backup policy and launcher label validated."
+        "Android identity, compile SDK 36, AppAuth redirect, "
+        "network/microphone permissions, secure backup policy and "
+        "launcher label validated."
     )
 
 

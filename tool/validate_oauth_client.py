@@ -19,7 +19,6 @@ REQUESTED_SCOPES = (
     "account:read",
     "identity:read",
     "memory:read",
-    "connected-apps:read",
 )
 TEST_ENDPOINT = "https://auth.max-ai.name.ng/api/v1/oauth/client-tester"
 

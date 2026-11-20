@@ -22,7 +22,7 @@ This repository contains the standalone Flutter application **Max AI**. It is a 
 
 The client ID is public and is not a client secret. The redirect URI must be registered exactly on this separate Android public client in MAX Auth. Do not reuse the webchat client or change its web redirect.
 
-Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`, `email:read`, `account:read`, `identity:read`, `memory:read`, and `connected-apps:read`. The last scope must also be explicitly granted to the Android public client in MAX Auth; requesting it here does not grant it.
+Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`, `email:read`, `account:read`, `identity:read`, and `memory:read`. `connected-apps:read` is deliberately not requested until it is granted to the Android public client in MAX Auth; this avoids making sign-in depend on an ungranted permission.
 
 ## Architecture
 
@@ -58,13 +58,33 @@ Requested scopes: `openid`, `profile`, `email`, `offline_access`, `profile:read`
 
 GitHub Actions generates the Android platform, validates the application ID and AppAuth Gradle placeholder, checks the live MAX Auth public client/redirect/scopes, resolves packages, runs static analysis and tests, then builds a release APK. A manual workflow run uploads the APK artifact.
 
-Local build:
+## Build on Windows 11
 
-```bash
+Install the Flutter stable SDK, Android Studio (including Android SDK + command-line tools), Android SDK platform/build-tools, Git, and Python 3. Accept Android SDK licences with `flutter doctor --android-licenses`, then confirm `flutter doctor -v` reports no Android toolchain errors.
+
+The Android Gradle project is generated from Flutter on the target machine so its Gradle wrapper and Android Gradle Plugin match the installed Flutter stable release. From the extracted repository folder, open PowerShell and run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\tool\build_android.ps1
+```
+
+The script generates the Android platform files, validates the application ID and AppAuth redirect scheme, checks the registered public OAuth client, resolves packages, formats Dart files, generates the launcher icon, runs analysis and tests, then builds the release APK.
+
+Expected APK output:
+
+```text
+build\app\outputs\flutter-apk\app-release.apk
+```
+
+For manual troubleshooting, run each command separately:
+
+```powershell
 flutter create --platforms=android --org ng.name.maxai --project-name max_chat .
-python3 tool/validate_android_project.py
-python3 tool/validate_oauth_client.py
+python tool/validate_android_project.py
+python tool/validate_oauth_client.py
 flutter pub get
+dart format lib test
 dart run flutter_launcher_icons
 flutter analyze
 flutter test

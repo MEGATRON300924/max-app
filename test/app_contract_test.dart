@@ -32,13 +32,13 @@ void main() {
       );
     });
 
-    test('requests offline access and the profile and memory scopes', () {
+    test('requests only the scopes granted to the native client', () {
       expect(AppConfig.scopes, contains('offline_access'));
       expect(AppConfig.scopes, contains('profile:read'));
       expect(AppConfig.scopes, contains('memory:read'));
       expect(AppConfig.scopes, isNot(contains('profile:write')));
       expect(AppConfig.scopes, isNot(contains('memory:write')));
-      expect(AppConfig.scopes, contains('connected-apps:read'));
+      expect(AppConfig.scopes, isNot(contains('connected-apps:read')));
     });
   });
 

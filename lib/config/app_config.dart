@@ -28,7 +28,6 @@ abstract final class AppConfig {
     'account:read',
     'identity:read',
     'memory:read',
-    'connected-apps:read',
   ];
 
   static const authorizationEndpoint = '$authBase/oauth/authorize';
