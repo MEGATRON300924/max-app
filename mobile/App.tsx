@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -9,6 +10,7 @@ import {
   Pressable,
   StatusBar,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -16,6 +18,7 @@ import {
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
+import {maxNotificationService} from './src/services/notificationService';
 import type {ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 
 const COLORS = {
@@ -71,6 +74,8 @@ function AppRoot(): React.JSX.Element {
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [activity, setActivity] = useState<MaxActivity | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationsBusy, setNotificationsBusy] = useState(false);
   const [promptIndex, setPromptIndex] = useState(0);
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -94,6 +99,26 @@ function AppRoot(): React.JSX.Element {
       .then(setConversations)
       .catch(error => setToast(error instanceof Error ? error.message : 'Could not load chat history.'));
   }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setNotificationsEnabled(false);
+      return () => { active = false; };
+    }
+    maxNotificationService.isEnabledForUser(user.id)
+      .then(enabled => { if (active) setNotificationsEnabled(enabled); })
+      .catch(() => { if (active) setNotificationsEnabled(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    void maxNotificationService.setAppForeground(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', state => {
+      void maxNotificationService.setAppForeground(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -197,6 +222,7 @@ function AppRoot(): React.JSX.Element {
         {id: assistantId, role: 'assistant', content: ''},
       ]);
 
+      const deviceId = await maxNotificationService.getDeviceId(user.id);
       await maxApi.sendMessage(activeConversationId, content, {
         onText: delta => {
           setActivity(null);
@@ -206,7 +232,7 @@ function AppRoot(): React.JSX.Element {
         },
         onActivity: nextActivity => setActivity(nextActivity),
         onCompleted: () => setActivity(null),
-      });
+      }, deviceId);
 
       await refreshConversations();
     } catch (error) {
@@ -239,10 +265,31 @@ function AppRoot(): React.JSX.Element {
   }, []);
 
   const signOut = useCallback(async () => {
+    await maxNotificationService.disable();
     await maxAuth.signOut();
     setScreen('chat');
     setDrawerOpen(false);
   }, []);
+
+  const toggleNotifications = useCallback(async (enabled: boolean) => {
+    if (!user || notificationsBusy) return;
+    setNotificationsBusy(true);
+    try {
+      if (enabled) {
+        await maxNotificationService.enable(user.id);
+        setNotificationsEnabled(true);
+        showToast('MAX background notifications are enabled.');
+      } else {
+        await maxNotificationService.disable();
+        setNotificationsEnabled(false);
+        showToast('MAX background notifications are disabled.');
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not update notification settings.');
+    } finally {
+      setNotificationsBusy(false);
+    }
+  }, [notificationsBusy, showToast, user]);
 
   const openSettings = useCallback(() => {
     setDrawerOpen(false);
@@ -298,7 +345,14 @@ function AppRoot(): React.JSX.Element {
         </View>
 
         {screen === 'settings' ? (
-          <SettingsScreen user={user} onBack={() => setScreen('chat')} onSignOut={signOut} />
+          <SettingsScreen
+            user={user}
+            notificationsEnabled={notificationsEnabled}
+            notificationsBusy={notificationsBusy}
+            onToggleNotifications={toggleNotifications}
+            onBack={() => setScreen('chat')}
+            onSignOut={signOut}
+          />
         ) : (
           <KeyboardAvoidingView
             style={styles.chatArea}
@@ -439,9 +493,15 @@ function MessageBubble({message}: {message: ChatMessage}): React.JSX.Element {
 function SettingsScreen({
   user,
   onBack,
+  notificationsEnabled,
+  notificationsBusy,
+  onToggleNotifications,
   onSignOut,
 }: {
   user: MaxUser;
+  notificationsEnabled: boolean;
+  notificationsBusy: boolean;
+  onToggleNotifications: (enabled: boolean) => void;
   onBack: () => void;
   onSignOut: () => void;
 }): React.JSX.Element {
@@ -462,8 +522,17 @@ function SettingsScreen({
       </View>
       <Text style={styles.sectionLabel}>PREFERENCES</Text>
       <View style={styles.settingRow}>
-        <Text style={styles.settingName}>Notifications</Text>
-        <Text style={styles.settingValue}>Backend integration pending</Text>
+        <View style={styles.settingCopy}>
+          <Text style={styles.settingName}>Background notifications</Text>
+          <Text style={styles.settingValue}>MAX-owned connection. Keeps an ongoing Android notification visible and may use additional battery.</Text>
+        </View>
+        <Switch
+          value={notificationsEnabled}
+          onValueChange={onToggleNotifications}
+          disabled={notificationsBusy}
+          trackColor={{false: COLORS.border, true: '#315E91'}}
+          thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'}
+        />
       </View>
       <View style={styles.settingRow}>
         <Text style={styles.settingName}>Voice</Text>
@@ -565,7 +634,8 @@ const styles = StyleSheet.create({
   profileAvatarFallback: {width: 64, height: 64, borderRadius: 32, backgroundColor: '#293A50', alignItems: 'center', justifyContent: 'center', marginBottom: 12},
   profileAvatarText: {fontSize: 20, color: COLORS.text, fontWeight: '700'},
   profileName: {fontSize: 16, color: COLORS.text, fontWeight: '700'},
-  settingRow: {paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border, gap: 5},
+  settingRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border, gap: 12},
+  settingCopy: {flex: 1, gap: 5},
   settingName: {fontSize: 14, color: COLORS.text, fontWeight: '600'},
   settingValue: {fontSize: 12, color: COLORS.muted},
   signOutButton: {marginTop: 28, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#693D43', alignItems: 'center'},
