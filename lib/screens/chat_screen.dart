@@ -367,9 +367,11 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       // Turning history back on promotes the current temporary session.
       if (_conversationId != null) {
         await _untrackTemporaryConversation(_conversationId!);
+        if (!mounted) return;
       }
       _temporaryConversation = false;
       await _refreshConversations();
+      if (!mounted) return;
     }
 
     if (_conversationId == null) {
