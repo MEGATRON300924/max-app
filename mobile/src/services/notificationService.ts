@@ -64,7 +64,8 @@ class MaxNotificationService {
   async getDeviceId(userId: string): Promise<string | undefined> {
     const registration = await this.readRegistration();
     if (!registration || registration.userId !== userId) return undefined;
-    if (Date.parse(registration.expiresAt) <= Date.now()) return undefined;
+    const expiry = Date.parse(registration.expiresAt);
+    if (!Number.isFinite(expiry) || expiry <= Date.now()) return undefined;
     return registration.deviceId;
   }
 
