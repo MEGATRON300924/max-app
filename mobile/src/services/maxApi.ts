@@ -146,6 +146,41 @@ export class MaxApi {
     return unwrapData(payload);
   }
 
+  async registerDevice(externalDeviceId: string): Promise<{
+    deviceId: string;
+    sessionKey: string;
+    expiresAt: string;
+  }> {
+    const result = asMap(await this.request('devices/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        deviceType: 'mobile',
+        platform: 'android',
+        deviceId: externalDeviceId,
+        deviceName: 'MAX AI Android',
+        appVersion: '1.0.0',
+        capabilities: {
+          appId: 'com.maxai.ttfl',
+          backgroundNotifications: true,
+          eventStream: 'sse',
+        },
+      }),
+    }));
+    const device = asMap(result.device);
+    const session = asMap(result.session);
+    const deviceId = String(device.id ?? '');
+    const sessionKey = String(session.sessionKey ?? '');
+    const expiresAt = String(session.expiresAt ?? '');
+    if (!deviceId || sessionKey.length < 32 || !expiresAt) {
+      throw new MaxApiError('MAX Backend returned an invalid device registration.');
+    }
+    return {deviceId, sessionKey, expiresAt};
+  }
+
+  async revokeDevice(deviceId: string): Promise<void> {
+    await this.request(`devices/${encodeURIComponent(deviceId)}/revoke`, {method: 'POST'});
+  }
+
   async conversations(): Promise<Conversation[]> {
     const result = await this.request('conversations');
     const root = asMap(result);
@@ -187,6 +222,7 @@ export class MaxApi {
     conversationId: string,
     content: string,
     handlers: StreamHandlers,
+    deviceId?: string,
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       void (async () => {
@@ -234,6 +270,7 @@ export class MaxApi {
         xhr.setRequestHeader('Accept', 'text/event-stream');
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        if (deviceId) xhr.setRequestHeader('X-MAX-Device-ID', deviceId);
         xhr.timeout = 120_000;
 
         xhr.onprogress = () => {
