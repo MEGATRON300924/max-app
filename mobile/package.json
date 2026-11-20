@@ -10,7 +10,8 @@
     "start": "react-native start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "validate:oauth": "node tool/validate-oauth-client.mjs"
   },
   "dependencies": {
     "@react-native-community/netinfo": "^11.4.1",
