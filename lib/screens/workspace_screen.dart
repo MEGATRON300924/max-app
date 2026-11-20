@@ -98,10 +98,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       switch (widget.section) {
         case 'memory':
           _items = await _api.memories();
+          break;
         case 'tools':
           await _loadConnectedAccounts();
+          break;
         case 'home':
           await _loadHomes();
+          break;
         default:
           break;
       }
