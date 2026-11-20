@@ -211,9 +211,11 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     if (historyEnabled && _temporaryConversation) {
       if (_conversationId != null) {
         await _untrackTemporaryConversation(_conversationId!);
+        if (!mounted) return;
       }
       _temporaryConversation = false;
       await _refreshConversations();
+      if (!mounted) return;
       if (mounted) setState(() {});
     } else if (!historyEnabled && !_temporaryConversation) {
       await _newChat();
@@ -353,6 +355,8 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
     final saveHistory =
         await MaxPreferences.getBool('conversationHistory', fallback: true);
+    if (!mounted) return;
+
     if (!saveHistory && !_temporaryConversation) {
       // Do not append new messages to a previously saved conversation after
       // the user turns history off.
@@ -381,6 +385,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         } else {
           await _refreshConversations();
         }
+        if (!mounted) return;
       } catch (error) {
         if (mounted) setState(() => _error = error.toString());
         return;
