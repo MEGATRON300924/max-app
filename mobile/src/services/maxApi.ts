@@ -45,9 +45,16 @@ function normalizeConversation(value: unknown): Conversation | null {
   };
 }
 
-function normalizeActivity(value: unknown): MaxActivity | null {
+export function normalizeActivity(value: unknown, eventName = ''): MaxActivity | null {
   const item = asMap(value);
-  const rawKind = String(item.kind ?? item.status ?? item.type ?? '').toLowerCase();
+  const event = eventName.toLowerCase();
+  const service = String(item.service ?? item.target ?? item.integration ?? '').toLowerCase();
+  const status = String(item.status ?? '').toLowerCase();
+  if (event === 'connection_status' && service.includes('max_home')
+      && (status === 'connecting' || status === 'connected' || status === 'working')) {
+    return {kind: 'connecting_to_max_home', label: typeof item.label === 'string' ? item.label : undefined};
+  }
+  const rawKind = String(item.kind ?? item.type ?? (event === 'tool_progress' ? event : item.status ?? event)).toLowerCase();
   const label = typeof item.label === 'string' ? item.label : undefined;
 
   if (rawKind === 'thinking') return {kind: 'thinking', label};
@@ -69,7 +76,7 @@ function normalizeActivity(value: unknown): MaxActivity | null {
   return null;
 }
 
-class SseParser {
+export class SseParser {
   private pending = '';
   private eventName = 'message';
   private dataLines: string[] = [];
@@ -203,7 +210,7 @@ export class MaxApi {
               || event.name === 'tool_progress'
               || event.name === 'connection_status'
             ) {
-              const activity = normalizeActivity(payload);
+              const activity = normalizeActivity(payload, event.name);
               if (activity) handlers.onActivity?.(activity);
             } else if (event.name === 'response_error') {
               streamError = new MaxApiError(
