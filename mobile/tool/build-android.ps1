@@ -28,6 +28,9 @@ if ($LASTEXITCODE -ne 0) { throw "Jest tests failed." }
 & "$PSScriptRoot\prepare-android.ps1"
 if ($LASTEXITCODE -ne 0) { throw "Gradle wrapper preparation failed." }
 
+& "$PSScriptRoot\prepare-assets.ps1"
+if ($LASTEXITCODE -ne 0) { throw "Native asset preparation failed." }
+
 & ".\android\gradlew.bat" -p ".\android" "app:assembleDebug"
 if ($LASTEXITCODE -ne 0) { throw "Android debug build failed." }
 
