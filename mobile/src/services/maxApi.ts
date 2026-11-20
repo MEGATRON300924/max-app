@@ -181,6 +181,13 @@ export class MaxApi {
     await this.request(`devices/${encodeURIComponent(deviceId)}/revoke`, {method: 'POST'});
   }
 
+  async heartbeatDevice(deviceId: string, sessionKey: string): Promise<void> {
+    await this.request(`devices/${encodeURIComponent(deviceId)}/heartbeat`, {
+      method: 'POST',
+      body: JSON.stringify({sessionKey}),
+    });
+  }
+
   async conversations(): Promise<Conversation[]> {
     const result = await this.request('conversations');
     const root = asMap(result);
