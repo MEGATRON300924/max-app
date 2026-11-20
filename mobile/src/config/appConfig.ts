@@ -20,6 +20,7 @@ export const AppConfig = {
 } as const;
 
 export function apiUrl(base: string, path: string): string {
-  const normalized = path.replace(/^\\/+/, '');
-  return `${base.replace(/\\/+$/, '')}/${normalized}`;
+  const normalizedBase = base.endsWith('/') ? base.slice(0, -1) : base;
+  const normalizedPath = path.startsWith('/') ? path.slice(1) : path;
+  return `${normalizedBase}/${normalizedPath}`;
 }
