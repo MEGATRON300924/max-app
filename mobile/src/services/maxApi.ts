@@ -190,9 +190,14 @@ export class MaxApi {
     if (required.some(key => typeof result[key] !== 'string') || typeof result.timestamp !== 'number') {
       throw new MaxApiError('MAX Backend returned an invalid image upload signature.');
     }
-    return result as {
-      attachmentId: string; cloudName: string; apiKey: string; timestamp: number;
-      signature: string; publicId: string; type: string;
+    return {
+      attachmentId: String(result.attachmentId),
+      cloudName: String(result.cloudName),
+      apiKey: String(result.apiKey),
+      timestamp: Number(result.timestamp),
+      signature: String(result.signature),
+      publicId: String(result.publicId),
+      type: String(result.type),
     };
   }
 
