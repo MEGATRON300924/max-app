@@ -74,10 +74,12 @@ Last updated: 2026-11-20
 
 - Added Android image selection using `react-native-image-picker`.
 - Added signed Cloudinary upload flow using the existing MAX Backend attachment-sign and attachment-complete endpoints. No Cloudinary secret is shipped in the app.
-- Resized selected images are analysed through the existing authenticated MAX Vision endpoint; bounded analysis context is passed separately to the conversation stream, so it does not alter the visible user message.
+- Resized selected images are analysed through the existing authenticated MAX Vision endpoint; bounded analysis context is passed separately to the conversation stream and persisted as message metadata for follow-up questions, so it does not alter the visible user message.
 - Added image thumbnails in the composer and persisted image previews in message bubbles, with a full-screen preview.
 - Added attachment IDs to the mobile SSE message request and backend ownership/type/count validation; uploaded images are linked to the saved user message and returned in conversation history.
-- Connected webchat's authenticated SSE parser to the same backend activity event contract. The webchat now displays the live activity label while the response is streaming; Android already consumes thinking, working, tool-progress and MAX Home connection events.
+- Connected webchat's authenticated SSE parser to the same backend activity event contract. The webchat now displays the live activity label while the response is streaming; Android consumes thinking, working, tool-progress and MAX Home connection events, including bounded progress bars.
+- Added Jest coverage for fragmented SSE parsing and the shared thinking/working/MAX Home activity contract.
+- Added MAX Auth redirect/client validation to the Android CI quality job.
 - Voice/ElevenLabs work is intentionally deferred as requested.
 - Remaining file parity: Android currently supports image attachments and image previews/analysis. PDF and text/document upload, native PDF/HTML preview, and generated-file download are not yet implemented. The backend's signed conversation attachment route is image-only (JPEG, PNG, WebP, GIF, AVIF; 10 MB each).
 - OAuth redirect syntax `com.maxai.ttfl:/oauthredirect` matches the Gradle AppAuth scheme; live MAX Auth client registration still needs the `validate:oauth` check to pass.
