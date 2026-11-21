@@ -1,4 +1,4 @@
-import DocumentPicker, {type DocumentPickerResponse} from 'react-native-document-picker';
+import {errorCodes, isErrorWithCode, keepLocalCopy, pick, types} from '@react-native-documents/picker';
 import RNFS from 'react-native-fs';
 import FileViewer from 'react-native-file-viewer';
 import {AppConfig, apiUrl} from '../config/appConfig';
@@ -54,26 +54,27 @@ function isTextDocument(type: string, name: string): boolean {
 
 export async function pickChatDocuments(): Promise<PickedDocument[]> {
   try {
-    const selected = await DocumentPicker.pick({
-      type: [
-        DocumentPicker.types.pdf,
-        DocumentPicker.types.plainText,
-        DocumentPicker.types.csv,
-        'application/json',
-        'text/markdown',
-        'text/html',
-      ],
+    const selected = await pick({
+      type: [types.pdf, types.plainText, types.csv, types.json, 'text/markdown', 'text/html'],
       allowMultiSelection: true,
-      copyTo: 'cachesDirectory',
     });
-    const documents = Array.isArray(selected) ? selected : [selected];
+    const copies = await keepLocalCopy({
+      files: selected.map(file => ({
+        uri: file.uri,
+        fileName: file.name || 'document',
+      })),
+      destination: 'cachesDirectory',
+    });
     const prepared: PickedDocument[] = [];
-    for (const file of documents as DocumentPickerResponse[]) {
-      const uri = file.fileCopyUri || file.uri;
-      if (!uri) throw new Error('The selected document could not be opened.');
-      if (!file.fileCopyUri && uri.startsWith('content://')) {
-        throw new Error(file.copyError || 'Android could not create a local copy of this document.');
+    for (let index = 0; index < selected.length; index += 1) {
+      const file = selected[index];
+      const copy = copies[index];
+      if (!file || !copy || copy.status !== 'success') {
+        throw new Error(copy && 'copyError' in copy
+          ? copy.copyError || 'Android could not create a local copy of this document.'
+          : 'The selected document could not be opened.');
       }
+      const uri = copy.localUri;
       const path = localPath(uri);
       const base64 = await RNFS.readFile(path, 'base64');
       const name = file.name || 'document';
@@ -95,7 +96,7 @@ export async function pickChatDocuments(): Promise<PickedDocument[]> {
     }
     return prepared;
   } catch (error) {
-    if (DocumentPicker.isCancel(error)) return [];
+    if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) return [];
     throw error;
   }
 }
