@@ -78,7 +78,9 @@ function AppRoot(): React.JSX.Element {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [pickedImages, setPickedImages] = useState<PickedImage[]>([]);
+  const [pickedDocuments, setPickedDocuments] = useState<PickedDocument[]>([]);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadingDocuments, setUploadingDocuments] = useState(false);
   const [previewImage, setPreviewImage] = useState<ChatAttachment | null>(null);
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -176,6 +178,7 @@ function AppRoot(): React.JSX.Element {
 
   const startNewChat = useCallback(() => {
     setPickedImages([]);
+    setPickedDocuments([]);
     setConversationId(null);
     setMessages([]);
     setActivity(null);
@@ -246,6 +249,7 @@ function AppRoot(): React.JSX.Element {
     setDraft('');
     setSending(true);
     setUploadingImages(pickedImages.length > 0);
+    setUploadingDocuments(pickedDocuments.length > 0);
     setActivity(null);
 
     let activeConversationId = conversationId;
@@ -259,12 +263,25 @@ function AppRoot(): React.JSX.Element {
 
       const uploadedAttachments: ChatAttachment[] = [];
       const imageContext: string[] = [];
+      const uploadedFiles: CloudDocument[] = [];
+      const documentContext: string[] = [];
       for (const image of pickedImages) {
         uploadedAttachments.push(await uploadChatImage(activeConversationId, image));
         imageContext.push(await maxApi.analyzeImage(image.base64, image.type, content));
       }
+      for (const document of pickedDocuments) {
+        const saved = await uploadCloudDocument(document);
+        uploadedFiles.push(saved);
+        if (document.textContent) {
+          documentContext.push('Document: ' + saved.name + '\n' + document.textContent);
+        } else if (saved.type === 'application/pdf') {
+          documentContext.push('PDF analysis for ' + saved.name + ':\n' + await maxApi.analyzeCloudDocument(saved.id, content || 'Summarize this PDF and identify its important details.'));
+        }
+      }
       setPickedImages([]);
+      setPickedDocuments([]);
       setUploadingImages(false);
+      setUploadingDocuments(false);
 
       const userMessage: ChatMessage = {
         id: makeId(),
@@ -272,6 +289,7 @@ function AppRoot(): React.JSX.Element {
         content,
         createdAt: new Date().toISOString(),
         attachments: uploadedAttachments,
+        files: uploadedFiles.map(file => ({id: file.id, name: file.name, type: file.type, sizeBytes: file.sizeBytes})),
       };
       const assistantId = makeId();
       setMessages(items => [
@@ -290,7 +308,7 @@ function AppRoot(): React.JSX.Element {
         },
         onActivity: nextActivity => setActivity(nextActivity),
         onCompleted: () => setActivity(null),
-      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value.slice(0, 3800)}`).join('\n\n'));
+      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value.slice(0, 3800)}`).join('\n\n'), documentContext.join('\n\n').slice(0, 12000), uploadedFiles.map(file => ({id: file.id, name: file.name, mimeType: file.type, sizeBytes: file.sizeBytes})));
 
       await refreshConversations();
     } catch (error) {
@@ -307,6 +325,7 @@ function AppRoot(): React.JSX.Element {
     } finally {
       setSending(false);
       setUploadingImages(false);
+      setUploadingDocuments(false);
       setActivity(null);
     }
   }, [conversationId, draft, pickedImages, pickedDocuments, refreshConversations, sending, user]);
