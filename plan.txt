@@ -112,3 +112,13 @@ Last updated: 2026-11-21
 - In codemagic.yaml, set NODE_ENV=production for the standalone build and verify both the generated bundle file and assets/index.android.bundle inside the APK; fail the build if either check is missing.
 - Changes are on fix/android-debug-js-bundle and are awaiting review/merge and a new Codemagic build.
 - Verification still required: successful Codemagic build with bundle checks, then install the newly generated APK and smoke-test app launch and MAX Auth.
+
+
+## 2026-11-21 — Codemagic Metro transformer dependency fix
+
+- The next standalone APK build failed at :app:createBundleDebugJsAndAssets because Metro could not resolve react-native-svg-transformer.
+- Confirmed the transformer is already declared in mobile/package.json devDependencies; it was not missing from the project manifest.
+- Root cause: codemagic.yaml set NODE_ENV=production at workflow environment scope. npm install therefore omitted devDependencies, including the Metro transformer required during the Android JS bundle step.
+- Removed workflow-wide NODE_ENV=production so npm install installs the complete dependency set. NODE_ENV=production is now exported only inside the Gradle build step, after dependency installation and Android SDK setup.
+- The transformer remains a development/build dependency; no unnecessary runtime dependency promotion or Metro configuration workaround is needed.
+- Verification pending: merge this fix, rerun Codemagic, confirm :app:createBundleDebugJsAndAssets succeeds and both bundle-presence checks pass, then install the newly generated APK on-device.

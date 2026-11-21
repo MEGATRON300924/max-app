@@ -5,8 +5,6 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
-      vars:
-        NODE_ENV: production
       node: 22.13.1
 
     scripts:
@@ -31,6 +29,10 @@ workflows:
         script: |
           cd mobile/android
           chmod +x gradlew
+          # Keep NODE_ENV unset during npm install so devDependencies (including
+          # the Metro SVG transformer) are installed. Enable production mode
+          # only while generating the standalone React Native bundle.
+          export NODE_ENV=production
           ./gradlew assembleDebug --no-daemon
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
