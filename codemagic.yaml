@@ -36,7 +36,7 @@ workflows:
           ./gradlew assembleDebug --no-daemon
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
-          BUNDLE_PATH="app/build/generated/assets/createBundleDebugJsAndAssets/index.android.bundle"
+          BUNDLE_PATH="app/build/generated/assets/react/debug/index.android.bundle"
 
           if [ ! -s "$BUNDLE_PATH" ]; then
             echo "ERROR: React Native JavaScript bundle was not generated: $BUNDLE_PATH"
