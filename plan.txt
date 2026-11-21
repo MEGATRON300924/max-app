@@ -129,3 +129,44 @@ Last updated: 2026-11-21
 - The post-build verification script incorrectly checked app/build/generated/assets/createBundleDebugJsAndAssets/index.android.bundle, causing the workflow to exit with status 1 after a successful Gradle build.
 - Updated codemagic.yaml to check the actual React Native Gradle Plugin output path. The APK archive check for assets/index.android.bundle remains in place.
 - Next verification: rerun the Codemagic workflow, confirm both bundle checks pass, then install the resulting APK and smoke-test launch without Metro.
+
+## 2026-11-22 — Native guest entry and branding correction
+
+- User tested the Codemagic APK and reported that it opened a mandatory MAX Auth screen instead of the MAX Chat chat/welcome experience. The sign-in attempt displayed “Invalid ID Token”; the cause is not yet established and must be diagnosed from the MAX Auth exchange/userinfo response without logging tokens.
+- Changed the React Native entry flow so an unauthenticated user can open the chat interface and composer before signing in. Log in / Sign up actions are shown below the composer; sending messages still prompts for a MAX Account because conversation creation and the current backend APIs are authenticated.
+- Removed literal M branding from the assistant avatar and replaced the header/assistant identity with the official assets/max-ai-icon.png logo. The asset preparation script copies the official logo into mobile/assets before Metro bundles the app.
+- The native welcome screen still needs the animated orb and full visual parity with chat.max-ai.name.ng. Do not claim the webchat experience is fully replicated yet.
+- Inspected the current max-chat YouTube Music dynamic-island implementation. Its widget includes a Now Playing header, YouTube/Spotify provider label, close control, track title and artist, YouTube player surface, progress, transport controls and queue. The React Native app does not yet implement this native player widget; port it as a separate feature and validate real playback/queue control before marking complete.
+
+## Current implementation status — 2026-11-22
+
+### Implemented
+- React Native 0.88.1 / TypeScript Android app, package com.maxai.ttfl.
+- MAX Auth Authorization Code + PKCE integration with secure Android token storage; sign-in still needs end-to-end validation because the tested APK reported Invalid ID Token.
+- MAX Backend conversation API, SSE parsing, conversation history and activity indicators.
+- Image attachments with signed upload and MAX Vision analysis.
+- PDF, TXT, Markdown, CSV, JSON and HTML document selection/upload, text extraction, server-side PDF analysis, document cards and Android viewer handoff.
+- Native notification bridge and opt-in settings (delivery still requires device/backend validation).
+- Codemagic standalone debug APK build workflow with embedded JS bundle and APK contents verification.
+
+### In progress / unverified
+- Guest-first chat entry and official logo in native UI (this change; rebuild and device test required).
+- MAX Auth Android sign-in, refresh, persistence and sign-out; diagnose Invalid ID Token.
+- Animated orb-led welcome screen and complete chat.max-ai.name.ng visual parity.
+- Native YouTube/Spotify Now Playing widget, provider label beside close button, player surface, progress, controls and queue.
+- MAX Home linking, notification delivery and real-device regression testing.
+
+### Not yet implemented
+- Native YouTube player lifecycle and full queue controls.
+- Spotify player state synchronisation and native playback controls.
+- Rich in-app PDF/HTML rendering and generated-file export/download.
+- Full webchat feature parity, accessibility and tablet/large-screen validation.
+- Release signing, AAB generation and production release checks.
+
+### Next steps
+1. Merge the guest-first/logo change and run a fresh Codemagic build.
+2. Verify the app opens directly to chat with the composer and account buttons, without a mandatory login screen.
+3. Diagnose and fix Invalid ID Token; test fresh login, refresh, app restart and logout.
+4. Implement the animated orb welcome screen.
+5. Port the current max-chat Now Playing widget, including the YouTube provider label beside the close button, player surface, transport controls and queue.
+6. Run TypeScript, ESLint, Jest, Gradle and physical-device smoke tests; update this plan with actual results.
