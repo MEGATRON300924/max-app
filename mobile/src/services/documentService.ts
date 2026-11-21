@@ -77,7 +77,10 @@ export async function pickChatDocuments(): Promise<PickedDocument[]> {
       const path = localPath(uri);
       const base64 = await RNFS.readFile(path, 'base64');
       const name = file.name || 'document';
-      const reportedType = (file.type || '').toLowerCase();\n      const type = !reportedType || reportedType === 'application/octet-stream'\n        ? inferredMimeType(name)\n        : reportedType;
+      const reportedType = (file.type || '').toLowerCase();
+      const type = !reportedType || reportedType === 'application/octet-stream'
+        ? inferredMimeType(name)
+        : reportedType;
       if (!isSupportedDocument(type, name)) {
         throw new Error('MAX supports PDF, TXT, MD, CSV, JSON and HTML documents.');
       }
