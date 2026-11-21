@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   javascript-quality:
+    timeout-minutes: 25
     name: TypeScript, lint and tests
     runs-on: ubuntu-24.04
     defaults:
@@ -43,6 +44,7 @@ jobs:
         run: npm run validate:oauth
 
   android-debug-apk:
+    timeout-minutes: 45
     name: Build Android debug APK
     runs-on: ubuntu-24.04
     steps:
