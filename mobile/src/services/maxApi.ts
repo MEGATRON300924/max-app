@@ -216,6 +216,19 @@ export class MaxApi {
     };
   }
 
+
+  async analyzeCloudDocument(fileId: string, prompt = 'Summarize this PDF and identify its important details.'): Promise<string> {
+    const result = asMap(await this.request(`cloud/files/${encodeURIComponent(fileId)}/analyze`, {
+      method: 'POST',
+      body: JSON.stringify({prompt}),
+    }));
+    const text = result.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new MaxApiError('MAX could not extract useful content from this PDF.');
+    }
+    return text;
+  }
+
   async signChatImageUpload(conversationId: string, input: {
     filename: string; mimeType: string; sizeBytes: number;
   }): Promise<{
