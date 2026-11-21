@@ -100,3 +100,11 @@ Last updated: 2026-11-20
 
 - Opened draft review PRs: Android app #4 (https://github.com/MEGATRON300924/max-app/pull/4) and backend #45 (https://github.com/MEGATRON300924/max-backend/pull/45). Both target `main`; neither has been merged or deployed.
 - Updated Android CI pull-request trigger to run against `main`. The latest CI result could not be retrieved from GitHub during this pass, so TypeScript, ESLint, Jest, OAuth validation and APK build remain unverified.
+
+
+## 2026-11-21 — merge and Android launcher identity
+- Merged backend PR #45 into `main` (merge commit `3e11bcc20c04c4de482021d159adfee916ba9cb8`).
+- Merged Android app PR #4 into `main` (merge commit `7c7dfde34f35b205727a44e12e8cefe5805f8ff0`).
+- Confirmed `assets/max-ai-icon.png` is the intended MAX AI logo and changed Android `android:icon` and `android:roundIcon` to adaptive launcher resources using that image. The native asset preparation script copies the source logo into Android resources before Gradle runs; no substitute letter-M icon is used by the launcher.
+- Removed the obsolete Flutter CI workflow that was colliding with the React Native Android workflow through a shared concurrency group. The remaining React Native workflow now runs on pushes to `main` and the feature branch, with bounded job timeouts.
+- Android CI run `44889766504` was triggered and retried (attempt 2), but both jobs failed before runner logs or step records were provisioned (`logs_url=null`, `steps=null`). No TypeScript, tests, Gradle build, or APK artifact was produced. Runner/Actions availability must be resolved before a verified build can be reported.
