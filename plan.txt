@@ -108,3 +108,10 @@ Last updated: 2026-11-20
 - Confirmed `assets/max-ai-icon.png` is the intended MAX AI logo and changed Android `android:icon` and `android:roundIcon` to adaptive launcher resources using that image. The native asset preparation script copies the source logo into Android resources before Gradle runs; no substitute letter-M icon is used by the launcher.
 - Removed the obsolete Flutter CI workflow that was colliding with the React Native Android workflow through a shared concurrency group. The remaining React Native workflow now runs on pushes to `main` and the feature branch, with bounded job timeouts.
 - Android CI run `44889766504` was triggered and retried (attempt 2), but both jobs failed before runner logs or step records were provisioned (`logs_url=null`, `steps=null`). No TypeScript, tests, Gradle build, or APK artifact was produced. Runner/Actions availability must be resolved before a verified build can be reported.
+
+## 2026-11-21 Codemagic Android build fix
+
+- Codemagic successfully installed JavaScript dependencies, prepared native assets, configured Android SDK/NDK, and compiled the updated document-picker dependency.
+- The next build reached `:app:compileDebugKotlin` and failed because `MaxNotificationBridgeModule.kt` imported `ReactApplicationContext` from the wrong package.
+- Corrected the import to `com.facebook.react.bridge.ReactApplicationContext`. The unresolved context type also caused the reported `startForegroundService`, `startService`, and `stopService` references to fail; these will be re-evaluated by the next Gradle build.
+- Next verification: rerun Codemagic workflow `max-ai-android-debug` on `main`. APK remains unverified until the build succeeds and the artifact is published.
