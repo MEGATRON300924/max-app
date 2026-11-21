@@ -32,10 +32,21 @@ const TEXT_TYPES = new Set([
 ]);
 
 function localPath(uri: string): string {
-  const path = uri.startsWith('file://') ? uri.slice(7) : uri;\n  return decodeURIComponent(path);
+  const path = uri.startsWith('file://') ? uri.slice(7) : uri;
+  return decodeURIComponent(path);
 }
 
-function inferredMimeType(name: string): string {\n  const extension = name.split('.').pop()?.toLowerCase();\n  const types: Record<string, string> = {pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', html: 'text/html', htm: 'text/html'};\n  return types[extension || ''] || 'application/octet-stream';\n}\n\nfunction isSupportedDocument(type: string, name: string): boolean {\n  return type === 'application/pdf' || isTextDocument(type, name);\n}\n\nfunction isTextDocument(type: string, name: string): boolean {
+function inferredMimeType(name: string): string {
+  const extension = name.split('.').pop()?.toLowerCase();
+  const types: Record<string, string> = {pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', html: 'text/html', htm: 'text/html'};
+  return types[extension || ''] || 'application/octet-stream';
+}
+
+function isSupportedDocument(type: string, name: string): boolean {
+  return type === 'application/pdf' || isTextDocument(type, name);
+}
+
+function isTextDocument(type: string, name: string): boolean {
   const extension = name.split('.').pop()?.toLowerCase();
   return TEXT_TYPES.has(type.toLowerCase())
     || ['txt', 'md', 'csv', 'json', 'html', 'htm'].includes(extension || '');
