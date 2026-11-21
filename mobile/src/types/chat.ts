@@ -5,6 +5,17 @@ export interface ChatMessage {
   role: MessageRole;
   content: string;
   createdAt?: string;
+  attachments?: ChatAttachment[];
+}
+
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  type: string;
+  sizeBytes: number;
+  url: string;
+  width?: number;
+  height?: number;
 }
 
 export interface Conversation {
