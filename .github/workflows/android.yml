@@ -6,7 +6,7 @@ on:
       - feat/max-ai-react-native
   pull_request:
     branches:
-      - feat/max-ai-react-native
+      - main
   workflow_dispatch:
 
 permissions:
