@@ -19,7 +19,8 @@ import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
-import type {ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
+import type {ChatAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
+import {pickChatImages, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 
 const COLORS = {
   background: '#090A0C',
@@ -42,6 +43,10 @@ const PROMPTS = [
 
 function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function asAttachmentMap(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? value as Record<string, unknown> : {};
 }
 
 function initials(name: string): string {
@@ -71,6 +76,9 @@ function AppRoot(): React.JSX.Element {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [pickedImages, setPickedImages] = useState<PickedImage[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [previewImage, setPreviewImage] = useState<ChatAttachment | null>(null);
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [activity, setActivity] = useState<MaxActivity | null>(null);
@@ -166,6 +174,7 @@ function AppRoot(): React.JSX.Element {
   }, [showToast]);
 
   const startNewChat = useCallback(() => {
+    setPickedImages([]);
     setConversationId(null);
     setMessages([]);
     setActivity(null);
@@ -196,6 +205,18 @@ function AppRoot(): React.JSX.Element {
           role,
           content: String(item.content ?? item.text ?? ''),
           createdAt: typeof item.createdAt === 'string' ? item.createdAt : undefined,
+          attachments: Array.isArray(item.attachments) ? item.attachments.map((rawAttachment): ChatAttachment => {
+            const attachment = asAttachmentMap(rawAttachment);
+            return {
+              id: String(attachment.id ?? makeId()),
+              name: String(attachment.name ?? attachment.originalName ?? 'Image'),
+              type: String(attachment.type ?? attachment.mimeType ?? 'image/jpeg'),
+              sizeBytes: Number(attachment.sizeBytes ?? 0),
+              url: String(attachment.url ?? attachment.secureUrl ?? ''),
+              width: typeof attachment.width === 'number' ? attachment.width : undefined,
+              height: typeof attachment.height === 'number' ? attachment.height : undefined,
+            };
+          }).filter(item => Boolean(item.url)) : [],
         };
       }).filter((item): item is ChatMessage => item !== null);
       setMessages(normalized);
@@ -208,10 +229,11 @@ function AppRoot(): React.JSX.Element {
 
   const sendMessage = useCallback(async (value?: string) => {
     const content = (value ?? draft).trim();
-    if (!content || sending || !user) return;
+    if ((!content && pickedImages.length === 0) || sending || !user) return;
 
     setDraft('');
     setSending(true);
+    setUploadingImages(pickedImages.length > 0);
     setActivity(null);
 
     let activeConversationId = conversationId;
@@ -223,11 +245,19 @@ function AppRoot(): React.JSX.Element {
         setConversations(items => [created, ...items.filter(item => item.id !== created.id)]);
       }
 
+      const uploadedAttachments: ChatAttachment[] = [];
+      for (const image of pickedImages) {
+        uploadedAttachments.push(await uploadChatImage(activeConversationId, image));
+      }
+      setPickedImages([]);
+      setUploadingImages(false);
+
       const userMessage: ChatMessage = {
         id: makeId(),
         role: 'user',
         content,
         createdAt: new Date().toISOString(),
+        attachments: uploadedAttachments,
       };
       const assistantId = makeId();
       setMessages(items => [
@@ -246,7 +276,7 @@ function AppRoot(): React.JSX.Element {
         },
         onActivity: nextActivity => setActivity(nextActivity),
         onCompleted: () => setActivity(null),
-      }, deviceId);
+      }, deviceId, uploadedAttachments.map(item => item.id));
 
       await refreshConversations();
     } catch (error) {
@@ -262,9 +292,31 @@ function AppRoot(): React.JSX.Element {
       });
     } finally {
       setSending(false);
+      setUploadingImages(false);
       setActivity(null);
     }
-  }, [conversationId, draft, refreshConversations, sending, user]);
+  }, [conversationId, draft, pickedImages, refreshConversations, sending, user]);
+
+  const addImages = useCallback(async () => {
+    if (sending || uploadingImages) return;
+    try {
+      const remaining = Math.max(0, 3 - pickedImages.length);
+      if (!remaining) {
+        showToast('Attach up to 3 images per message.');
+        return;
+      }
+      const selected = await pickChatImages();
+      const accepted = selected.slice(0, remaining);
+      setPickedImages(items => [...items, ...accepted]);
+      if (selected.length > remaining) showToast('MAX can analyse up to 3 images in one message.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not select images.');
+    }
+  }, [pickedImages.length, sending, showToast, uploadingImages]);
+
+  const removePickedImage = useCallback((uri: string) => {
+    setPickedImages(items => items.filter(item => item.uri !== uri));
+  }, []);
 
   const signIn = useCallback(async () => {
     setAuthError('');
@@ -392,7 +444,7 @@ function AppRoot(): React.JSX.Element {
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
-                renderItem={({item}) => <MessageBubble message={item} />}
+                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} />}
                 ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : null}
                 ListFooterComponent={
                   sending ? (
@@ -410,7 +462,23 @@ function AppRoot(): React.JSX.Element {
             )}
 
             <View style={styles.composerWrap}>
+              {pickedImages.length > 0 ? (
+                <View style={styles.attachmentStrip}>
+                  {pickedImages.map(image => (
+                    <View key={image.uri} style={styles.pickedImageWrap}>
+                      <Image source={{uri: image.uri}} style={styles.pickedImage} />
+                      <Pressable style={styles.removePickedImage} onPress={() => removePickedImage(image.uri)}>
+                        <Text style={styles.removePickedImageText}>×</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  {uploadingImages ? <Text style={styles.uploadingText}>Uploading images…</Text> : null}
+                </View>
+              ) : null}
               <View style={styles.composer}>
+                <Pressable accessibilityLabel="Attach images" disabled={sending} onPress={addImages} style={styles.attachButton}>
+                  <Text style={styles.attachButtonText}>＋</Text>
+                </Pressable>
                 <TextInput
                   value={draft}
                   onChangeText={setDraft}
@@ -425,9 +493,9 @@ function AppRoot(): React.JSX.Element {
                 />
                 <Pressable
                   accessibilityLabel="Send message"
-                  disabled={!draft.trim() || sending}
+                  disabled={(!draft.trim() && pickedImages.length === 0) || sending}
                   onPress={() => sendMessage()}
-                  style={[styles.sendButton, (!draft.trim() || sending) && styles.sendButtonDisabled]}>
+                  style={[styles.sendButton, ((!draft.trim() && pickedImages.length === 0) || sending) && styles.sendButtonDisabled]}>
                   {sending ? <ActivityIndicator size="small" color="#08111D" /> : <Text style={styles.sendButtonText}>↑</Text>}
                 </Pressable>
               </View>
@@ -436,6 +504,17 @@ function AppRoot(): React.JSX.Element {
           </KeyboardAvoidingView>
         )}
 
+        {previewImage ? (
+          <Modal visible animationType="fade" transparent onRequestClose={() => setPreviewImage(null)}>
+            <View style={styles.imagePreviewBackdrop}>
+              <Pressable style={styles.imagePreviewClose} onPress={() => setPreviewImage(null)}>
+                <Text style={styles.closeText}>×</Text>
+              </Pressable>
+              <Image source={{uri: previewImage.url}} style={styles.imagePreviewFull} resizeMode="contain" />
+              <Text style={styles.imagePreviewName}>{previewImage.name}</Text>
+            </View>
+          </Modal>
+        ) : null}
         {toast ? <View style={styles.toast}><Text style={styles.toastText}>{toast}</Text></View> : null}
 
         <Modal visible={drawerOpen} animationType="fade" transparent onRequestClose={() => setDrawerOpen(false)}>
@@ -496,13 +575,23 @@ function Suggestion({label, onPress}: {label: string; onPress: () => void}): Rea
   );
 }
 
-function MessageBubble({message}: {message: ChatMessage}): React.JSX.Element {
+function MessageBubble({message, onPreview}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void}): React.JSX.Element {
   const isUser = message.role === 'user';
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
       {!isUser ? <View style={styles.assistantAvatar}><Text style={styles.assistantAvatarText}>M</Text></View> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-        <Text selectable style={styles.messageText}>{message.content || ' '}</Text>
+        {message.content ? <Text selectable style={styles.messageText}>{message.content}</Text> : null}
+        {message.attachments?.length ? (
+          <View style={styles.messageAttachments}>
+            {message.attachments.map(attachment => (
+              <Pressable key={attachment.id} onPress={() => onPreview(attachment)}>
+                <Image source={{uri: attachment.url}} style={styles.messageAttachmentImage} />
+                <Text numberOfLines={1} style={styles.attachmentName}>{attachment.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -612,6 +701,21 @@ const styles = StyleSheet.create({
   activityText: {fontSize: 12, color: COLORS.muted},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border},
+  attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
+  pickedImageWrap: {width: 62, height: 62, borderRadius: 10, overflow: 'visible'},
+  pickedImage: {width: 62, height: 62, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},
+  removePickedImage: {position: 'absolute', right: -6, top: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#343B46', alignItems: 'center', justifyContent: 'center'},
+  removePickedImageText: {fontSize: 17, color: COLORS.text, lineHeight: 20},
+  uploadingText: {fontSize: 11, color: COLORS.muted},
+  attachButton: {width: 36, height: 38, alignItems: 'center', justifyContent: 'center'},
+  attachButtonText: {fontSize: 25, color: COLORS.muted, lineHeight: 30},
+  messageAttachments: {marginTop: 8, gap: 7},
+  messageAttachmentImage: {width: 190, height: 145, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},
+  attachmentName: {fontSize: 10, color: COLORS.muted, marginTop: 4, maxWidth: 190},
+  imagePreviewBackdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center', padding: 20},
+  imagePreviewClose: {position: 'absolute', right: 18, top: 38, zIndex: 2, padding: 8},
+  imagePreviewFull: {width: '100%', height: '78%'},
+  imagePreviewName: {fontSize: 13, color: COLORS.text, marginTop: 12},
   composer: {minHeight: 52, maxHeight: 140, flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, backgroundColor: COLORS.surface, padding: 7},
   input: {flex: 1, color: COLORS.text, fontSize: 15, maxHeight: 120, paddingHorizontal: 9, paddingTop: 9, paddingBottom: 8},
   sendButton: {width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center'},
