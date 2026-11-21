@@ -69,3 +69,14 @@ Last updated: 2026-11-20
 - The workflow is configured for pushes, pull requests targeting `feat/max-ai-react-native`, and manual dispatch.
 - No APK or successful workflow result is claimed until GitHub Actions reports a completed build and the artifact is verified.
 - Remaining integration work: verify the MAX Auth OAuth redirect/client registration; reconcile MAX Home linking and package ID with MAX Auth; validate notification SSE contract and native service; complete missing chat capabilities and shared activity event behavior; execute Android/device integration tests.
+
+## 2026-11-21 file and activity integration update
+
+- Added Android image selection using `react-native-image-picker`.
+- Added signed Cloudinary upload flow using the existing MAX Backend attachment-sign and attachment-complete endpoints. No Cloudinary secret is shipped in the app.
+- Added image thumbnails in the composer and persisted image previews in message bubbles, with a full-screen preview.
+- Added attachment IDs to the mobile SSE message request and backend ownership/type/count validation; uploaded images are linked to the saved user message and returned in conversation history.
+- Connected webchat's authenticated SSE parser to the same backend activity event contract. The webchat now displays the live activity label while the response is streaming; Android already consumes thinking, working, tool-progress and MAX Home connection events.
+- Voice/ElevenLabs work is intentionally deferred as requested.
+- Scope limitation to resolve before claiming full file parity: the current backend attachment-signing route accepts image formats only (JPEG, PNG, WebP, GIF, AVIF; 10 MB each). PDF and text/document upload, native PDF/HTML preview, and generated-file download are not yet implemented in Android.
+- OAuth redirect syntax `com.maxai.ttfl:/oauthredirect` matches the Gradle AppAuth scheme; live MAX Auth client registration still needs the `validate:oauth` check to pass.
