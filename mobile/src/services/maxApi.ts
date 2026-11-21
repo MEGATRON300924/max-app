@@ -87,7 +87,6 @@ export class SseParser {
     this.pending += chunk;
     const lines = this.pending.split(/\r?\n/);
     this.pending = final ? '' : (lines.pop() ?? '');
-    if (final && this.pending) lines.push(this.pending);
 
     const events: Array<{name: string; data: string}> = [];
     const flush = () => {
