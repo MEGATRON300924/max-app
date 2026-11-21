@@ -246,8 +246,10 @@ function AppRoot(): React.JSX.Element {
       }
 
       const uploadedAttachments: ChatAttachment[] = [];
+      const imageContext: string[] = [];
       for (const image of pickedImages) {
         uploadedAttachments.push(await uploadChatImage(activeConversationId, image));
+        imageContext.push(await maxApi.analyzeImage(image.base64, image.type, content));
       }
       setPickedImages([]);
       setUploadingImages(false);
@@ -276,7 +278,7 @@ function AppRoot(): React.JSX.Element {
         },
         onActivity: nextActivity => setActivity(nextActivity),
         onCompleted: () => setActivity(null),
-      }, deviceId, uploadedAttachments.map(item => item.id));
+      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value}`).join('\n\n'));
 
       await refreshConversations();
     } catch (error) {
