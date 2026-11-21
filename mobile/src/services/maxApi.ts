@@ -191,6 +191,31 @@ export class MaxApi {
     return text;
   }
 
+
+  async uploadCloudFile(input: {
+    filename: string;
+    mimeType: string;
+    contentBase64: string;
+  }): Promise<{
+    id: string;
+    originalName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> {
+    const result = asMap(await this.request('cloud/files', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }));
+    const id = String(result.id ?? '');
+    if (!id) throw new MaxApiError('MAX Cloud did not return a saved file ID.');
+    return {
+      id,
+      originalName: String(result.originalName ?? input.filename),
+      mimeType: String(result.mimeType ?? input.mimeType),
+      sizeBytes: Number(result.sizeBytes ?? 0),
+    };
+  }
+
   async signChatImageUpload(conversationId: string, input: {
     filename: string; mimeType: string; sizeBytes: number;
   }): Promise<{
@@ -290,6 +315,8 @@ export class MaxApi {
     deviceId?: string,
     attachmentIds: string[] = [],
     imageContext = '',
+    documentContext = '',
+    cloudFiles: Array<{id: string; name: string; mimeType: string; sizeBytes: number}> = [],
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       void (async () => {
@@ -368,7 +395,7 @@ export class MaxApi {
         xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
         xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
         xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
-        xhr.send(JSON.stringify({content, attachmentIds, imageContext}));
+        xhr.send(JSON.stringify({content, attachmentIds, imageContext, documentContext, cloudFiles}));
       } catch (error) {
         reject(error instanceof Error ? error : new Error('Unable to send your message.'));
       }
