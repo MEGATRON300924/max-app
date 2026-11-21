@@ -48,7 +48,7 @@ export async function pickChatDocuments(): Promise<PickedDocument[]> {
         DocumentPicker.types.pdf,
         DocumentPicker.types.plainText,
         DocumentPicker.types.csv,
-        DocumentPicker.types.json,
+        'application/json',
         'text/markdown',
         'text/html',
       ],
