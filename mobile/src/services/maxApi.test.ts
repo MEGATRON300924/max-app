@@ -1,3 +1,7 @@
+jest.mock('./authService', () => ({
+  maxAuth: {getAccessToken: jest.fn()},
+}));
+
 import {normalizeActivity, SseParser} from './maxApi';
 
 describe('MAX Backend SSE parsing', () => {
