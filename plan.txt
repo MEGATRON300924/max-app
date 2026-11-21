@@ -1,6 +1,6 @@
 # MAX AI React Native Migration Plan
 
-Last updated: 2026-11-20
+Last updated: 2026-11-21
 
 ## Confirmed architecture decisions
 
@@ -41,7 +41,7 @@ Last updated: 2026-11-20
 
 ## Next work
 
-1. Verify and register the Android MAX Auth redirect URI for client max_client_MK-upBUW5g5FTqiI.
+1. Verify and register the Android MAX Auth redirect URI for client max_client_MK-upBUW5g5FTqi.
 2. Finish Android bootstrap and dependency lockfile, then run TypeScript, ESLint, Jest and Gradle debug build.
 3. Inspect the actual MAX Chat web UI and port its layout, icons, typography, message actions and composer.
 4. Port attachments, image/PDF handling, artifact preview/download and ElevenLabs voice playback.
@@ -53,38 +53,27 @@ Last updated: 2026-11-20
 
 ## 2026-11-21 document handling update
 
-
 - Added native document selection for PDF, plain text, Markdown, CSV, JSON and HTML files.
 - Added upload to the existing authenticated MAX Cloud file service; Android caps each selected file at 1 MB to remain within the current JSON request limit.
 - Text-based document contents are included as bounded, untrusted reference context in the chat turn and persisted for follow-up questions.
 - Added a MAX Backend PDF analysis endpoint that reads the user's own MAX Cloud file and sends the PDF to Gemini; the analysis is persisted with the message context.
 - Added document cards to chat history and authenticated download/open handling through Android's native file viewer. Registered the Android FileProvider and cache/file paths.
 - Added native document-picker, file-system and file-viewer dependencies. Dependency installation and native build are still pending CI verification.
-- Backend PDF analysis and document-context persistence are on `feat/max-ai-mobile-backend`; they are not live until that backend branch is reviewed, merged and deployed.
+- Backend PDF analysis and document-context persistence are on feat/max-ai-mobile-backend; they are not live until that backend branch is reviewed, merged and deployed.
 - Generated-file authoring/export and in-app rich PDF rendering remain separate follow-up work. PDF files currently open in an installed Android viewer.
-
-## Quality gates before release
-
-- npm run typecheck
-- npm run lint
-- npm test -- --runInBand
-- Android debug and release Gradle builds
-- OAuth sign-in, refresh-token rotation, sign-out and account-profile checks on a real device
-- Chat history, streaming, activity events, file transfers, voice, MAX Home and notifications tested end-to-end
-- Battery/background tests and Android API 26+ compatibility checks
 
 ## 2026-11-21 implementation update
 
-- Fixed the missing React `useMemo` import in `mobile/App.tsx` (commit `0c04796`).
-- Added `.github/workflows/android.yml` with independent JavaScript quality checks and Android debug APK build jobs.
-- Workflow installs Node 22, Java 17 and Android SDK platform/build-tools 37; prepares checked-in base64 native assets; runs TypeScript, ESLint and Jest; builds `assembleDebug`; uploads the APK artifact when the APK exists.
-- The workflow is configured for pushes, pull requests targeting `feat/max-ai-react-native`, and manual dispatch.
+- Fixed the missing React useMemo import in mobile/App.tsx (commit 0c04796).
+- Added .github/workflows/android.yml with independent JavaScript quality checks and Android debug APK build jobs.
+- Workflow installs Node 22, Java 17 and Android SDK platform/build-tools 37; prepares checked-in base64 native assets; runs TypeScript, ESLint and Jest; builds assembleDebug; uploads the APK artifact when the APK exists.
+- The workflow is configured for pushes, pull requests targeting feat/max-ai-react-native, and manual dispatch.
 - No APK or successful workflow result is claimed until GitHub Actions reports a completed build and the artifact is verified.
 - Remaining integration work: verify the MAX Auth OAuth redirect/client registration; reconcile MAX Home linking and package ID with MAX Auth; validate notification SSE contract and native service; complete missing chat capabilities and shared activity event behavior; execute Android/device integration tests.
 
 ## 2026-11-21 file and activity integration update
 
-- Added Android image selection using `react-native-image-picker`.
+- Added Android image selection using react-native-image-picker.
 - Added signed Cloudinary upload flow using the existing MAX Backend attachment-sign and attachment-complete endpoints. No Cloudinary secret is shipped in the app.
 - Resized selected images are analysed through the existing authenticated MAX Vision endpoint; bounded analysis context is passed separately to the conversation stream and persisted as message metadata for follow-up questions, so it does not alter the visible user message.
 - Added image thumbnails in the composer and persisted image previews in message bubbles, with a full-screen preview.
@@ -94,24 +83,32 @@ Last updated: 2026-11-20
 - Added MAX Auth redirect/client validation to the Android CI quality job.
 - Voice/ElevenLabs work is intentionally deferred as requested.
 - Image attachments use the conversation attachment service. Document files now use MAX Cloud: PDF, TXT, MD, CSV, JSON and HTML upload; PDF analysis is server-side through Gemini; text formats are extracted locally; saved files reopen through the Android system viewer. Rich in-app PDF/HTML rendering and generated-file export/download workflows remain outstanding.
-- OAuth redirect syntax `com.maxai.ttfl:/oauthredirect` matches the Gradle AppAuth scheme; live MAX Auth client registration still needs the `validate:oauth` check to pass.
+- OAuth redirect syntax com.maxai.ttfl:/oauthredirect matches the Gradle AppAuth scheme; live MAX Auth client registration still needs the validate:oauth check to pass.
 
 ## PR and CI status — 2026-11-21
 
-- Opened draft review PRs: Android app #4 (https://github.com/MEGATRON300924/max-app/pull/4) and backend #45 (https://github.com/MEGATRON300924/max-backend/pull/45). Both target `main`; neither has been merged or deployed.
-- Updated Android CI pull-request trigger to run against `main`. The latest CI result could not be retrieved from GitHub during this pass, so TypeScript, ESLint, Jest, OAuth validation and APK build remain unverified.
-
+- Opened draft review PRs: Android app #4 (https://github.com/MEGATRON300924/max-app/pull/4) and backend #45 (https://github.com/MEGATRON300924/max-backend/pull/45). Both target main; neither has been merged or deployed.
+- Updated Android CI pull-request trigger to run against main. The latest CI result could not be retrieved from GitHub during this pass, so TypeScript, ESLint, Jest, OAuth validation and APK build remain unverified.
 
 ## 2026-11-21 — merge and Android launcher identity
-- Merged backend PR #45 into `main` (merge commit `3e11bcc20c04c4de482021d159adfee916ba9cb8`).
-- Merged Android app PR #4 into `main` (merge commit `7c7dfde34f35b205727a44e12e8cefe5805f8ff0`).
-- Confirmed `assets/max-ai-icon.png` is the intended MAX AI logo and changed Android `android:icon` and `android:roundIcon` to adaptive launcher resources using that image. The native asset preparation script copies the source logo into Android resources before Gradle runs; no substitute letter-M icon is used by the launcher.
-- Removed the obsolete Flutter CI workflow that was colliding with the React Native Android workflow through a shared concurrency group. The remaining React Native workflow now runs on pushes to `main` and the feature branch, with bounded job timeouts.
-- Android CI run `44889766504` was triggered and retried (attempt 2), but both jobs failed before runner logs or step records were provisioned (`logs_url=null`, `steps=null`). No TypeScript, tests, Gradle build, or APK artifact was produced. Runner/Actions availability must be resolved before a verified build can be reported.
+
+- Merged backend PR #45 into main (merge commit 3e11bcc20c04c4de482021d159adfee916ba9cb8).
+- Merged Android app PR #4 into main (merge commit 7c7dfde34f35b205727a44e12e8cefe5805f8ff0).
+- Confirmed assets/max-ai-icon.png is the intended MAX AI logo and changed Android android:icon and android:roundIcon to adaptive launcher resources using that image. The native asset preparation script copies the source logo into Android resources before Gradle runs; no substitute letter-M icon is used by the launcher.
+- Removed the obsolete Flutter CI workflow that was colliding with the React Native Android workflow through a shared concurrency group. The remaining React Native workflow now runs on pushes to main and the feature branch, with bounded job timeouts.
+- Android CI run 44889766504 was triggered and retried (attempt 2), but both jobs failed before runner logs or step records were provisioned (logs_url=null, steps=null). No TypeScript, tests, Gradle build, or APK artifact was produced. Runner/Actions availability must be resolved before a verified build can be reported.
 
 ## 2026-11-21 Codemagic Android build fix
 
 - Codemagic successfully installed JavaScript dependencies, prepared native assets, configured Android SDK/NDK, and compiled the updated document-picker dependency.
-- The next build reached `:app:compileDebugKotlin` and failed because `MaxNotificationBridgeModule.kt` imported `ReactApplicationContext` from the wrong package.
-- Corrected the import to `com.facebook.react.bridge.ReactApplicationContext`. The unresolved context type also caused the reported `startForegroundService`, `startService`, and `stopService` references to fail; these will be re-evaluated by the next Gradle build.
-- Next verification: rerun Codemagic workflow `max-ai-android-debug` on `main`. APK remains unverified until the build succeeds and the artifact is published.
+- The next build reached :app:compileDebugKotlin and failed because MaxNotificationBridgeModule.kt imported ReactApplicationContext from the wrong package.
+- Corrected the import to com.facebook.react.bridge.ReactApplicationContext. The unresolved context type also caused the reported startForegroundService, startService, and stopService references to fail; these will be re-evaluated by the next Gradle build.
+- User subsequently confirmed that Codemagic built the APK successfully and downloaded it. Compilation success did not prove the APK could start the React Native app on a device; the first install exposed a missing embedded JavaScript bundle.
+
+## 2026-11-21 — Offline-capable Codemagic debug APK
+
+- Root cause: React Native Gradle Plugin's default debuggableVariants includes debug, which intentionally skips JS bundling and expects Metro at runtime. Codemagic's downloadable APK is installed on a standalone phone, so Metro is unavailable.
+- In mobile/android/app/build.gradle, set react.debuggableVariants = [] so assembleDebug generates and packages index.android.bundle.
+- In codemagic.yaml, set NODE_ENV=production for the standalone build and verify both the generated bundle file and assets/index.android.bundle inside the APK; fail the build if either check is missing.
+- Changes are on fix/android-debug-js-bundle and are awaiting review/merge and a new Codemagic build.
+- Verification still required: successful Codemagic build with bundle checks, then install the newly generated APK and smoke-test app launch and MAX Auth.

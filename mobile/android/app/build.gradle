@@ -3,6 +3,9 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 react {
+    // Codemagic builds the debug APK without a Metro server. Bundle JavaScript
+    // for every variant so the installed APK can start fully offline.
+    debuggableVariants = []
     autolinkLibrariesWithApp()
 }
 

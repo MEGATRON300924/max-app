@@ -6,7 +6,7 @@ workflows:
 
     environment:
       vars:
-        NODE_ENV: development
+        NODE_ENV: production
       node: 22.13.1
 
     scripts:
@@ -27,11 +27,26 @@ workflows:
           sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/mobile/android/local.properties"
 
-      - name: Build MAX AI debug APK
+      - name: Build MAX AI debug APK with embedded JavaScript
         script: |
           cd mobile/android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          BUNDLE_PATH="app/build/generated/assets/createBundleDebugJsAndAssets/index.android.bundle"
+
+          if [ ! -s "$BUNDLE_PATH" ]; then
+            echo "ERROR: React Native JavaScript bundle was not generated: $BUNDLE_PATH"
+            exit 1
+          fi
+
+          if ! unzip -l "$APK_PATH" | grep -q "assets/index.android.bundle"; then
+            echo "ERROR: APK does not contain assets/index.android.bundle"
+            exit 1
+          fi
+
+          echo "Verified embedded JavaScript bundle in $APK_PATH"
 
     artifacts:
       - mobile/android/app/build/outputs/apk/debug/*.apk
