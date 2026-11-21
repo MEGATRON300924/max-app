@@ -38,6 +38,8 @@ jobs:
         run: npm run lint
       - name: Jest
         run: npm test -- --runInBand
+      - name: Validate MAX Auth Android OAuth client
+        run: npm run validate:oauth
 
   android-debug-apk:
     name: Build Android debug APK
