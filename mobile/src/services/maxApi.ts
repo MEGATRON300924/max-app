@@ -177,6 +177,21 @@ export class MaxApi {
     return {deviceId, sessionKey, expiresAt};
   }
 
+  async analyzeImage(imageBase64: string, mimeType: string, prompt: string): Promise<string> {
+    if (imageBase64.length > 1_800_000) {
+      throw new MaxApiError('This image is too large to send for analysis. Choose a smaller image.');
+    }
+    const result = asMap(await this.request('vision', {
+      method: 'POST',
+      body: JSON.stringify({imageBase64, mimeType, prompt: prompt.slice(0, 2000) || 'Describe this image.'}),
+    }));
+    const text = result.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new MaxApiError('MAX Vision returned no image analysis.');
+    }
+    return text;
+  }
+
   async signChatImageUpload(conversationId: string, input: {
     filename: string; mimeType: string; sizeBytes: number;
   }): Promise<{
