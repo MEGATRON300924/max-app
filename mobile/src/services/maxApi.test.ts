@@ -13,6 +13,13 @@ describe('MAX Backend SSE parsing', () => {
     ]);
   });
 
+  it('flushes the final SSE event when the stream closes without a blank line', () => {
+    const parser = new SseParser();
+    expect(parser.push('event: text_delta\\ndata: {"text":"Done"}', true)).toEqual([
+      {name: 'text_delta', data: '{"text":"Done"}'},
+    ]);
+  });
+
   it('maps backend tool progress to a working activity', () => {
     expect(normalizeActivity({filename: 'report.zip', progress: 42}, 'tool_progress')).toEqual({
       kind: 'working',
