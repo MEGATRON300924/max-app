@@ -562,6 +562,9 @@ function AppRoot(): React.JSX.Element {
                 <Pressable accessibilityLabel="Attach images" disabled={sending} onPress={addImages} style={styles.attachButton}>
                   <Text style={styles.attachButtonText}>＋</Text>
                 </Pressable>
+                <Pressable accessibilityLabel="Attach documents" disabled={sending} onPress={addDocuments} style={styles.attachButton}>
+                  <Text style={styles.documentButtonText}>▤</Text>
+                </Pressable>
                 <TextInput
                   value={draft}
                   onChangeText={setDraft}
@@ -665,6 +668,20 @@ function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; 
       {!isUser ? <View style={styles.assistantAvatar}><Text style={styles.assistantAvatarText}>M</Text></View> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
         {message.content ? <Text selectable style={styles.messageText}>{message.content}</Text> : null}
+        {message.files?.length ? (
+          <View style={styles.messageFiles}>
+            {message.files.map(file => (
+              <Pressable key={file.id} style={styles.messageFileCard} onPress={() => onOpenFile(file)}>
+                <Text style={styles.messageFileIcon}>▤</Text>
+                <View style={styles.messageFileCopy}>
+                  <Text numberOfLines={1} style={styles.messageFileName}>{file.name}</Text>
+                  <Text style={styles.messageFileMeta}>{file.type === 'application/pdf' ? 'PDF document' : 'Document'} · {(file.sizeBytes / 1024).toFixed(0)} KB</Text>
+                </View>
+                <Text style={styles.messageFileOpen}>↗</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {message.attachments?.length ? (
           <View style={styles.messageAttachments}>
             {message.attachments.map(attachment => (
@@ -787,7 +804,19 @@ const styles = StyleSheet.create({
   activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border},
-  attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},\n  documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},\n  pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},\n  pickedDocumentName: {maxWidth: 220, color: COLORS.text, fontSize: 11},\n  removeDocument: {paddingHorizontal: 5, paddingVertical: 2},\n  documentButtonText: {fontSize: 18, color: COLORS.muted},\n  messageFiles: {marginTop: 8, gap: 7},\n  messageFileCard: {minWidth: 190, maxWidth: 250, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 9, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},\n  messageFileIcon: {fontSize: 20, color: COLORS.accent},\n  messageFileCopy: {flex: 1},\n  messageFileName: {fontSize: 12, color: COLORS.text, fontWeight: '600'},\n  messageFileMeta: {fontSize: 10, color: COLORS.muted, marginTop: 3},\n  messageFileOpen: {fontSize: 16, color: COLORS.accent},
+  attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
+  documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},
+  pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},
+  pickedDocumentName: {maxWidth: 220, color: COLORS.text, fontSize: 11},
+  removeDocument: {paddingHorizontal: 5, paddingVertical: 2},
+  documentButtonText: {fontSize: 18, color: COLORS.muted},
+  messageFiles: {marginTop: 8, gap: 7},
+  messageFileCard: {minWidth: 190, maxWidth: 250, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 9, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},
+  messageFileIcon: {fontSize: 20, color: COLORS.accent},
+  messageFileCopy: {flex: 1},
+  messageFileName: {fontSize: 12, color: COLORS.text, fontWeight: '600'},
+  messageFileMeta: {fontSize: 10, color: COLORS.muted, marginTop: 3},
+  messageFileOpen: {fontSize: 16, color: COLORS.accent},
   pickedImageWrap: {width: 62, height: 62, borderRadius: 10, overflow: 'visible'},
   pickedImage: {width: 62, height: 62, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},
   removePickedImage: {position: 'absolute', right: -6, top: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#343B46', alignItems: 'center', justifyContent: 'center'},
