@@ -23,7 +23,10 @@
     "react-native-keychain": "11.0.0",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-svg": "15.14.0",
-    "react-native-image-picker": "^8.2.1"
+    "react-native-image-picker": "^8.2.1",
+    "react-native-document-picker": "^9.3.1",
+    "react-native-fs": "^2.20.0",
+    "react-native-file-viewer": "^2.1.5"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
