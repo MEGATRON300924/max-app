@@ -1,0 +1,39 @@
+workflows:
+  max-ai-android-debug:
+    name: MAX AI Android APK
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      vars:
+        NODE_ENV: development
+      node: 22.13.1
+
+    scripts:
+      - name: Install JavaScript dependencies
+        script: |
+          cd mobile
+          npm install --no-audit --no-fund
+
+      - name: Prepare native Android assets
+        script: |
+          cd mobile
+          npm run prestart
+
+      - name: Configure Android SDK
+        script: |
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/mobile/android/local.properties"
+
+      - name: Build MAX AI debug APK
+        script: |
+          cd mobile/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+    artifacts:
+      - mobile/android/app/build/outputs/apk/debug/*.apk
+      - mobile/android/app/build/outputs/apk/debug/output-metadata.json
+      - /tmp/xcodebuild_logs/*.log
