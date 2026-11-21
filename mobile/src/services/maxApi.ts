@@ -177,6 +177,45 @@ export class MaxApi {
     return {deviceId, sessionKey, expiresAt};
   }
 
+  async signChatImageUpload(conversationId: string, input: {
+    filename: string; mimeType: string; sizeBytes: number;
+  }): Promise<{
+    attachmentId: string; cloudName: string; apiKey: string; timestamp: number;
+    signature: string; publicId: string; type: string;
+  }> {
+    const result = asMap(await this.request(`conversations/${encodeURIComponent(conversationId)}/attachments/sign`, {
+      method: 'POST', body: JSON.stringify(input),
+    }));
+    const required = ['attachmentId', 'cloudName', 'apiKey', 'signature', 'publicId', 'type'];
+    if (required.some(key => typeof result[key] !== 'string') || typeof result.timestamp !== 'number') {
+      throw new MaxApiError('MAX Backend returned an invalid image upload signature.');
+    }
+    return result as {
+      attachmentId: string; cloudName: string; apiKey: string; timestamp: number;
+      signature: string; publicId: string; type: string;
+    };
+  }
+
+  async completeChatImageUpload(conversationId: string, input: {
+    attachmentId: string; filename: string; publicId: string; version: number; signature: string;
+  }): Promise<import('../types/chat').ChatAttachment> {
+    const result = asMap(await this.request(`conversations/${encodeURIComponent(conversationId)}/attachments/complete`, {
+      method: 'POST', body: JSON.stringify(input),
+    }));
+    const id = String(result.id ?? '');
+    const url = String(result.url ?? result.secureUrl ?? '');
+    if (!id || !url) throw new MaxApiError('MAX could not confirm the uploaded image.');
+    return {
+      id,
+      name: String(result.name ?? input.filename),
+      type: String(result.type ?? 'image/jpeg'),
+      sizeBytes: Number(result.sizeBytes ?? 0),
+      url,
+      width: typeof result.width === 'number' ? result.width : undefined,
+      height: typeof result.height === 'number' ? result.height : undefined,
+    };
+  }
+
   async revokeDevice(deviceId: string): Promise<void> {
     await this.request(`devices/${encodeURIComponent(deviceId)}/revoke`, {method: 'POST'});
   }
@@ -230,6 +269,7 @@ export class MaxApi {
     content: string,
     handlers: StreamHandlers,
     deviceId?: string,
+    attachmentIds: string[] = [],
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       void (async () => {
@@ -308,7 +348,7 @@ export class MaxApi {
         xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
         xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
         xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
-        xhr.send(JSON.stringify({content}));
+        xhr.send(JSON.stringify({content, attachmentIds}));
       } catch (error) {
         reject(error instanceof Error ? error : new Error('Unable to send your message.'));
       }
