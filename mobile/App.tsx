@@ -278,7 +278,7 @@ function AppRoot(): React.JSX.Element {
         },
         onActivity: nextActivity => setActivity(nextActivity),
         onCompleted: () => setActivity(null),
-      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value}`).join('\n\n'));
+      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value.slice(0, 3800)}`).join('\n\n'));
 
       await refreshConversations();
     } catch (error) {
