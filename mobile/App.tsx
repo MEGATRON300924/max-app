@@ -565,9 +565,6 @@ function AppRoot(): React.JSX.Element {
                 <Pressable accessibilityLabel="Attach documents" disabled={sending} onPress={addDocuments} style={styles.attachButton}>
                   <Text style={styles.documentButtonText}>▤</Text>
                 </Pressable>
-                <Pressable accessibilityLabel="Attach documents" disabled={sending} onPress={addDocuments} style={styles.attachButton}>
-                  <Text style={styles.documentButtonText}>▤</Text>
-                </Pressable>
                 <TextInput
                   value={draft}
                   onChangeText={setDraft}
