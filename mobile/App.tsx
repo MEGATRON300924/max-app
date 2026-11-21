@@ -458,7 +458,7 @@ function AppRoot(): React.JSX.Element {
                       )}
                       <View style={styles.activityCopy}>
                         <Text style={styles.activityText}>{activityText(activity)}</Text>
-                        {typeof activity?.progress === 'number' ? (
+                        {activity?.kind === 'working' && typeof activity.progress === 'number' ? (
                           <View style={styles.activityProgressTrack}>
                             <View style={[styles.activityProgressFill, {width: `${activity.progress}%`}]} />
                           </View>
