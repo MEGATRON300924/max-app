@@ -3,6 +3,7 @@ name: MAX AI Android CI
 on:
   push:
     branches:
+      - main
       - feat/max-ai-react-native
   pull_request:
     branches:
