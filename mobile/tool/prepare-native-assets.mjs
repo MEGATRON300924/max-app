@@ -1,4 +1,4 @@
-import {readFile, stat, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readFile, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -42,3 +42,9 @@ const assets = [
 for (const [source, output, minimum] of assets) {
   await decodeAsset(source, output, minimum);
 }
+
+const iconSource = path.resolve(mobileRoot, '..', 'assets', 'max-ai-icon.png');
+const iconDirectory = path.join(mobileRoot, 'android/app/src/main/res/drawable-nodpi');
+await mkdir(iconDirectory, {recursive: true});
+await copyFile(iconSource, path.join(iconDirectory, 'max_ai_icon.png'));
+process.stdout.write('Prepared Android launcher logo from assets/max-ai-icon.png\\n');
