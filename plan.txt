@@ -51,6 +51,18 @@ Last updated: 2026-11-20
 8. Implement MAX Home capability calls and persistent pending home-creation handoff.
 9. Add real-device regression tests on API 26 and current Android versions; only then prepare a release build.
 
+## 2026-11-21 document handling update
+
+
+- Added native document selection for PDF, plain text, Markdown, CSV, JSON and HTML files.
+- Added upload to the existing authenticated MAX Cloud file service; Android caps each selected file at 1 MB to remain within the current JSON request limit.
+- Text-based document contents are included as bounded, untrusted reference context in the chat turn and persisted for follow-up questions.
+- Added a MAX Backend PDF analysis endpoint that reads the user's own MAX Cloud file and sends the PDF to Gemini; the analysis is persisted with the message context.
+- Added document cards to chat history and authenticated download/open handling through Android's native file viewer. Registered the Android FileProvider and cache/file paths.
+- Added native document-picker, file-system and file-viewer dependencies. Dependency installation and native build are still pending CI verification.
+- Backend PDF analysis and document-context persistence are on `feat/max-ai-mobile-backend`; they are not live until that backend branch is reviewed, merged and deployed.
+- Generated-file authoring/export and in-app rich PDF rendering remain separate follow-up work. PDF files currently open in an installed Android viewer.
+
 ## Quality gates before release
 
 - npm run typecheck
