@@ -32,10 +32,10 @@ const TEXT_TYPES = new Set([
 ]);
 
 function localPath(uri: string): string {
-  return uri.startsWith('file://') ? uri.slice(7) : uri;
+  const path = uri.startsWith('file://') ? uri.slice(7) : uri;\n  return decodeURIComponent(path);
 }
 
-function isTextDocument(type: string, name: string): boolean {
+function inferredMimeType(name: string): string {\n  const extension = name.split('.').pop()?.toLowerCase();\n  const types: Record<string, string> = {pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', html: 'text/html', htm: 'text/html'};\n  return types[extension || ''] || 'application/octet-stream';\n}\n\nfunction isSupportedDocument(type: string, name: string): boolean {\n  return type === 'application/pdf' || isTextDocument(type, name);\n}\n\nfunction isTextDocument(type: string, name: string): boolean {
   const extension = name.split('.').pop()?.toLowerCase();
   return TEXT_TYPES.has(type.toLowerCase())
     || ['txt', 'md', 'csv', 'json', 'html', 'htm'].includes(extension || '');
@@ -60,14 +60,20 @@ export async function pickChatDocuments(): Promise<PickedDocument[]> {
     for (const file of documents as DocumentPickerResponse[]) {
       const uri = file.fileCopyUri || file.uri;
       if (!uri) throw new Error('The selected document could not be opened.');
-      const sizeBytes = Number(file.size || 0);
-      if (sizeBytes <= 0 || sizeBytes > MAX_DOCUMENT_BYTES) {
-        throw new Error('Each document must be smaller than 1 MB on this version of MAX.');
+      if (!file.fileCopyUri && uri.startsWith('content://')) {
+        throw new Error(file.copyError || 'Android could not create a local copy of this document.');
       }
       const path = localPath(uri);
       const base64 = await RNFS.readFile(path, 'base64');
-      const type = file.type || 'application/octet-stream';
       const name = file.name || 'document';
+      const type = file.type || inferredMimeType(name);
+      if (!isSupportedDocument(type, name)) {
+        throw new Error('MAX supports PDF, TXT, MD, CSV, JSON and HTML documents.');
+      }
+      const sizeBytes = Number(file.size || Math.floor(base64.length * 0.75));
+      if (sizeBytes <= 0 || sizeBytes > MAX_DOCUMENT_BYTES) {
+        throw new Error('Each document must be smaller than 1 MB on this version of MAX.');
+      }
       const textContent = isTextDocument(type, name)
         ? (await RNFS.readFile(path, 'utf8')).slice(0, MAX_TEXT_CHARS)
         : '';
