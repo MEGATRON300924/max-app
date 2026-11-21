@@ -1,0 +1,420 @@
+import {AppConfig, apiUrl} from '../config/appConfig';
+import type {Conversation, MaxActivity, StreamHandlers} from '../types/chat';
+import {maxAuth} from './authService';
+
+export class MaxApiError extends Error {
+  readonly statusCode?: number;
+
+  constructor(message: string, statusCode?: number) {
+    super(message);
+    this.name = 'MaxApiError';
+    this.statusCode = statusCode;
+  }
+}
+
+type JsonMap = Record<string, unknown>;
+
+function asMap(value: unknown): JsonMap {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as JsonMap
+    : {};
+}
+
+function unwrapData(value: unknown): unknown {
+  const root = asMap(value);
+  return Object.prototype.hasOwnProperty.call(root, 'data') ? root.data : value;
+}
+
+function errorMessage(value: unknown, fallback: string): string {
+  const root = asMap(value);
+  const error = asMap(root.error);
+  const message = error.message ?? root.message ?? root.error;
+  return typeof message === 'string' && message.trim() ? message : fallback;
+}
+
+function normalizeConversation(value: unknown): Conversation | null {
+  const item = asMap(value);
+  const id = String(item.id ?? item.conversationId ?? item.conversation_id ?? '');
+  if (!id) return null;
+  return {
+    id,
+    title: String(item.title ?? item.name ?? 'New chat'),
+    updatedAt: typeof item.updatedAt === 'string'
+      ? item.updatedAt
+      : typeof item.updated_at === 'string' ? item.updated_at : undefined,
+  };
+}
+
+export function normalizeActivity(value: unknown, eventName = ''): MaxActivity | null {
+  const item = asMap(value);
+  const event = eventName.toLowerCase();
+  const service = String(item.service ?? item.target ?? item.integration ?? '').toLowerCase();
+  const status = String(item.status ?? '').toLowerCase();
+  if (event === 'connection_status' && service.includes('max_home')
+      && (status === 'connecting' || status === 'working')) {
+    return {kind: 'connecting_to_max_home', label: typeof item.label === 'string' ? item.label : undefined};
+  }
+  const rawKind = event === 'tool_progress'
+    ? 'tool_progress'
+    : String(item.kind ?? item.type ?? item.status ?? event).toLowerCase();
+  const label = typeof item.label === 'string' ? item.label : undefined;
+
+  if (rawKind === 'thinking') return {kind: 'thinking', label};
+  if (rawKind === 'working' || rawKind === 'tool_progress') {
+    const progress = typeof item.progress === 'number'
+      ? Math.max(0, Math.min(100, item.progress))
+      : undefined;
+    return {
+      kind: 'working',
+      label,
+      filename: typeof item.filename === 'string' ? item.filename : undefined,
+      progress,
+    };
+  }
+  if (rawKind === 'connecting_to_max_home' || rawKind === 'max_home_connecting') {
+    return {kind: 'connecting_to_max_home', label};
+  }
+  if (rawKind === 'error') return {kind: 'error', label};
+  return null;
+}
+
+export class SseParser {
+  private pending = '';
+  private eventName = 'message';
+  private dataLines: string[] = [];
+
+  push(chunk: string, final = false): Array<{name: string; data: string}> {
+    this.pending += chunk;
+    const lines = this.pending.split(/\r?\n/);
+    this.pending = final ? '' : (lines.pop() ?? '');
+
+    const events: Array<{name: string; data: string}> = [];
+    const flush = () => {
+      if (this.dataLines.length > 0) {
+        events.push({name: this.eventName, data: this.dataLines.join('\n')});
+      }
+      this.eventName = 'message';
+      this.dataLines = [];
+    };
+
+    for (const line of lines) {
+      if (line === '') {
+        flush();
+      } else if (line.startsWith(':')) {
+        continue;
+      } else if (line.startsWith('event:')) {
+        this.eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        this.dataLines.push(line.slice(5).replace(/^ /, ''));
+      }
+    }
+    if (final) flush();
+    return events;
+  }
+}
+
+function decodeEventData(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+}
+
+export class MaxApi {
+  private async headers(): Promise<Record<string, string>> {
+    return {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await maxAuth.getAccessToken()}`,
+    };
+  }
+
+  private async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const response = await fetch(apiUrl(AppConfig.backendBase, path), {
+      ...init,
+      headers: await this.headers(),
+    });
+    const payload: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new MaxApiError(
+        errorMessage(payload, `MAX request failed (${response.status}).`),
+        response.status,
+      );
+    }
+    return unwrapData(payload);
+  }
+
+  async registerDevice(externalDeviceId: string): Promise<{
+    deviceId: string;
+    sessionKey: string;
+    expiresAt: string;
+  }> {
+    const result = asMap(await this.request('devices/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        deviceType: 'mobile',
+        platform: 'android',
+        deviceId: externalDeviceId,
+        deviceName: 'MAX AI Android',
+        appVersion: '1.0.0',
+        capabilities: {
+          appId: 'com.maxai.ttfl',
+          backgroundNotifications: true,
+          eventStream: 'sse',
+        },
+      }),
+    }));
+    const device = asMap(result.device);
+    const session = asMap(result.session);
+    const deviceId = String(device.id ?? '');
+    const sessionKey = String(session.sessionKey ?? '');
+    const expiresAt = String(session.expiresAt ?? '');
+    if (!deviceId || sessionKey.length < 32 || !expiresAt) {
+      throw new MaxApiError('MAX Backend returned an invalid device registration.');
+    }
+    return {deviceId, sessionKey, expiresAt};
+  }
+
+  async analyzeImage(imageBase64: string, mimeType: string, prompt: string): Promise<string> {
+    if (imageBase64.length > 1_800_000) {
+      throw new MaxApiError('This image is too large to send for analysis. Choose a smaller image.');
+    }
+    const result = asMap(await this.request('vision', {
+      method: 'POST',
+      body: JSON.stringify({imageBase64, mimeType, prompt: prompt.slice(0, 2000) || 'Describe this image.'}),
+    }));
+    const text = result.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new MaxApiError('MAX Vision returned no image analysis.');
+    }
+    return text;
+  }
+
+
+  async uploadCloudFile(input: {
+    filename: string;
+    mimeType: string;
+    contentBase64: string;
+  }): Promise<{
+    id: string;
+    originalName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> {
+    const result = asMap(await this.request('cloud/files', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }));
+    const id = String(result.id ?? '');
+    if (!id) throw new MaxApiError('MAX Cloud did not return a saved file ID.');
+    return {
+      id,
+      originalName: String(result.originalName ?? input.filename),
+      mimeType: String(result.mimeType ?? input.mimeType),
+      sizeBytes: Number(result.sizeBytes ?? 0),
+    };
+  }
+
+
+  async analyzeCloudDocument(fileId: string, prompt = 'Summarize this PDF and identify its important details.'): Promise<string> {
+    const result = asMap(await this.request(`cloud/files/${encodeURIComponent(fileId)}/analyze`, {
+      method: 'POST',
+      body: JSON.stringify({prompt}),
+    }));
+    const text = result.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new MaxApiError('MAX could not extract useful content from this PDF.');
+    }
+    return text;
+  }
+
+  async signChatImageUpload(conversationId: string, input: {
+    filename: string; mimeType: string; sizeBytes: number;
+  }): Promise<{
+    attachmentId: string; cloudName: string; apiKey: string; timestamp: number;
+    signature: string; publicId: string; type: string;
+  }> {
+    const result = asMap(await this.request(`conversations/${encodeURIComponent(conversationId)}/attachments/sign`, {
+      method: 'POST', body: JSON.stringify(input),
+    }));
+    const required = ['attachmentId', 'cloudName', 'apiKey', 'signature', 'publicId', 'type'];
+    if (required.some(key => typeof result[key] !== 'string') || typeof result.timestamp !== 'number') {
+      throw new MaxApiError('MAX Backend returned an invalid image upload signature.');
+    }
+    return {
+      attachmentId: String(result.attachmentId),
+      cloudName: String(result.cloudName),
+      apiKey: String(result.apiKey),
+      timestamp: Number(result.timestamp),
+      signature: String(result.signature),
+      publicId: String(result.publicId),
+      type: String(result.type),
+    };
+  }
+
+  async completeChatImageUpload(conversationId: string, input: {
+    attachmentId: string; filename: string; publicId: string; version: number; signature: string;
+  }): Promise<import('../types/chat').ChatAttachment> {
+    const result = asMap(await this.request(`conversations/${encodeURIComponent(conversationId)}/attachments/complete`, {
+      method: 'POST', body: JSON.stringify(input),
+    }));
+    const id = String(result.id ?? '');
+    const url = String(result.url ?? result.secureUrl ?? '');
+    if (!id || !url) throw new MaxApiError('MAX could not confirm the uploaded image.');
+    return {
+      id,
+      name: String(result.name ?? input.filename),
+      type: String(result.type ?? 'image/jpeg'),
+      sizeBytes: Number(result.sizeBytes ?? 0),
+      url,
+      width: typeof result.width === 'number' ? result.width : undefined,
+      height: typeof result.height === 'number' ? result.height : undefined,
+    };
+  }
+
+  async revokeDevice(deviceId: string): Promise<void> {
+    await this.request(`devices/${encodeURIComponent(deviceId)}/revoke`, {method: 'POST'});
+  }
+
+  async heartbeatDevice(deviceId: string, sessionKey: string): Promise<void> {
+    await this.request(`devices/${encodeURIComponent(deviceId)}/heartbeat`, {
+      method: 'POST',
+      body: JSON.stringify({sessionKey}),
+    });
+  }
+
+  async conversations(): Promise<Conversation[]> {
+    const result = await this.request('conversations');
+    const root = asMap(result);
+    const items = Array.isArray(result)
+      ? result
+      : Array.isArray(root.conversations) ? root.conversations
+      : Array.isArray(root.items) ? root.items
+      : [];
+    return items.map(normalizeConversation).filter((item): item is Conversation => item !== null);
+  }
+
+  async createConversation(): Promise<Conversation> {
+    const result = await this.request('conversations', {
+      method: 'POST',
+      body: JSON.stringify({title: 'New chat'}),
+    });
+    const conversation = normalizeConversation(result);
+    if (!conversation) throw new MaxApiError('MAX returned an invalid new conversation.');
+    return conversation;
+  }
+
+  async conversation(id: string): Promise<JsonMap> {
+    const result = await this.request(`conversations/${encodeURIComponent(id)}`);
+    return asMap(result);
+  }
+
+  async renameConversation(id: string, title: string): Promise<void> {
+    await this.request(`conversations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({title}),
+    });
+  }
+
+  async deleteConversation(id: string): Promise<void> {
+    await this.request(`conversations/${encodeURIComponent(id)}`, {method: 'DELETE'});
+  }
+
+  sendMessage(
+    conversationId: string,
+    content: string,
+    handlers: StreamHandlers,
+    deviceId?: string,
+    attachmentIds: string[] = [],
+    imageContext = '',
+    documentContext = '',
+    cloudFiles: Array<{id: string; name: string; mimeType: string; sizeBytes: number}> = [],
+  ): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      void (async () => {
+      try {
+        const token = await maxAuth.getAccessToken();
+        const xhr = new XMLHttpRequest();
+        const parser = new SseParser();
+        let responseOffset = 0;
+        let streamError: Error | null = null;
+
+        const dispatch = (events: Array<{name: string; data: string}>) => {
+          for (const event of events) {
+            const payload = decodeEventData(event.data);
+            if (event.name === 'text_delta') {
+              if (typeof payload === 'string') handlers.onText(payload);
+              else {
+                const text = asMap(payload).text;
+                if (typeof text === 'string') handlers.onText(text);
+              }
+            } else if (event.name === 'response_completed') {
+              handlers.onCompleted?.(asMap(payload));
+            } else if (
+              event.name === 'activity'
+              || event.name === 'tool_progress'
+              || event.name === 'connection_status'
+            ) {
+              const activity = normalizeActivity(payload, event.name);
+              if (activity) handlers.onActivity?.(activity);
+            } else if (event.name === 'response_error') {
+              streamError = new MaxApiError(
+                errorMessage(payload, 'MAX could not complete this response.'),
+              );
+            }
+          }
+        };
+
+        xhr.open(
+          'POST',
+          apiUrl(
+            AppConfig.backendBase,
+            `conversations/${encodeURIComponent(conversationId)}/messages/stream`,
+          ),
+          true,
+        );
+        xhr.setRequestHeader('Accept', 'text/event-stream');
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        if (deviceId) xhr.setRequestHeader('X-MAX-Device-ID', deviceId);
+        xhr.timeout = 120_000;
+
+        xhr.onprogress = () => {
+          const text = xhr.responseText.slice(responseOffset);
+          responseOffset = xhr.responseText.length;
+          dispatch(parser.push(text));
+        };
+        xhr.onload = () => {
+          const remaining = xhr.responseText.slice(responseOffset);
+          dispatch(parser.push(remaining, true));
+          if (xhr.status < 200 || xhr.status >= 300) {
+            let payload: unknown = null;
+            try {
+              payload = JSON.parse(xhr.responseText) as unknown;
+            } catch {
+              payload = null;
+            }
+            reject(new MaxApiError(
+              errorMessage(payload, `MAX could not send this message (${xhr.status}).`),
+              xhr.status,
+            ));
+          } else if (streamError) {
+            reject(streamError);
+          } else {
+            resolve();
+          }
+        };
+        xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
+        xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
+        xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
+        xhr.send(JSON.stringify({content, attachmentIds, imageContext, documentContext, cloudFiles}));
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error('Unable to send your message.'));
+      }
+      })();
+    });
+  }
+}
+
+export const maxApi = new MaxApi();
