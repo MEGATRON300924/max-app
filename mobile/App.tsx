@@ -19,8 +19,9 @@ import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
-import type {ChatAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
+import type {ChatAttachment, ChatFileAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 import {pickChatImages, uploadChatImage, type PickedImage} from './src/services/attachmentService';
+import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
 
 const COLORS = {
   background: '#090A0C',
@@ -217,6 +218,17 @@ function AppRoot(): React.JSX.Element {
               height: typeof attachment.height === 'number' ? attachment.height : undefined,
             };
           }).filter(item => Boolean(item.url)) : [],
+          files: Array.isArray(asAttachmentMap(item.metadata).cloudFiles)
+            ? (asAttachmentMap(item.metadata).cloudFiles as unknown[]).map((rawFile): ChatFileAttachment => {
+                const file = asAttachmentMap(rawFile);
+                return {
+                  id: String(file.id ?? ''),
+                  name: String(file.name ?? 'Document'),
+                  type: String(file.mimeType ?? file.type ?? 'application/octet-stream'),
+                  sizeBytes: Number(file.sizeBytes ?? 0),
+                };
+              }).filter(file => Boolean(file.id))
+            : [],
         };
       }).filter((item): item is ChatMessage => item !== null);
       setMessages(normalized);
@@ -228,7 +240,7 @@ function AppRoot(): React.JSX.Element {
   }, [showToast]);
 
   const sendMessage = useCallback(async (value?: string) => {
-    const content = (value ?? draft).trim() || (pickedImages.length ? 'Please analyse the attached image.' : '');
+    const content = (value ?? draft).trim() || (pickedImages.length ? 'Please analyse the attached image.' : pickedDocuments.length ? 'Please review the attached document(s).' : '');
     if (!content || sending || !user) return;
 
     setDraft('');
@@ -297,7 +309,7 @@ function AppRoot(): React.JSX.Element {
       setUploadingImages(false);
       setActivity(null);
     }
-  }, [conversationId, draft, pickedImages, refreshConversations, sending, user]);
+  }, [conversationId, draft, pickedImages, pickedDocuments, refreshConversations, sending, user]);
 
   const addImages = useCallback(async () => {
     if (sending || uploadingImages) return;
@@ -319,6 +331,36 @@ function AppRoot(): React.JSX.Element {
   const removePickedImage = useCallback((uri: string) => {
     setPickedImages(items => items.filter(item => item.uri !== uri));
   }, []);
+
+
+  const addDocuments = useCallback(async () => {
+    if (sending || uploadingDocuments) return;
+    try {
+      const remaining = Math.max(0, 5 - pickedDocuments.length);
+      if (!remaining) {
+        showToast('Attach up to 5 documents per message.');
+        return;
+      }
+      const selected = await pickChatDocuments();
+      const accepted = selected.slice(0, remaining);
+      setPickedDocuments(items => [...items, ...accepted]);
+      if (selected.length > remaining) showToast('MAX can attach up to 5 documents in one message.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not select documents.');
+    }
+  }, [pickedDocuments.length, sending, showToast, uploadingDocuments]);
+
+  const removePickedDocument = useCallback((uri: string) => {
+    setPickedDocuments(items => items.filter(item => item.uri !== uri));
+  }, []);
+
+  const openDocument = useCallback(async (file: ChatFileAttachment) => {
+    try {
+      await openCloudDocument({id: file.id, name: file.name, type: file.type, sizeBytes: file.sizeBytes});
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'MAX could not open this document.');
+    }
+  }, [showToast]);
 
   const signIn = useCallback(async () => {
     setAuthError('');
@@ -446,7 +488,7 @@ function AppRoot(): React.JSX.Element {
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
-                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} />}
+                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} />}
                 ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : null}
                 ListFooterComponent={
                   sending ? (
@@ -484,6 +526,19 @@ function AppRoot(): React.JSX.Element {
                   {uploadingImages ? <Text style={styles.uploadingText}>Uploading images…</Text> : null}
                 </View>
               ) : null}
+              {pickedDocuments.length > 0 ? (
+                <View style={styles.documentStrip}>
+                  {pickedDocuments.map(file => (
+                    <View key={file.uri} style={styles.pickedDocument}>
+                      <Text numberOfLines={1} style={styles.pickedDocumentName}>▤  {file.name}</Text>
+                      <Pressable onPress={() => removePickedDocument(file.uri)} style={styles.removeDocument}>
+                        <Text style={styles.removePickedImageText}>×</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  {uploadingDocuments ? <Text style={styles.uploadingText}>Saving to MAX Cloud…</Text> : null}
+                </View>
+              ) : null}
               <View style={styles.composer}>
                 <Pressable accessibilityLabel="Attach images" disabled={sending} onPress={addImages} style={styles.attachButton}>
                   <Text style={styles.attachButtonText}>＋</Text>
@@ -502,9 +557,9 @@ function AppRoot(): React.JSX.Element {
                 />
                 <Pressable
                   accessibilityLabel="Send message"
-                  disabled={(!draft.trim() && pickedImages.length === 0) || sending}
+                  disabled={(!draft.trim() && pickedImages.length === 0 && pickedDocuments.length === 0) || sending}
                   onPress={() => sendMessage()}
-                  style={[styles.sendButton, ((!draft.trim() && pickedImages.length === 0) || sending) && styles.sendButtonDisabled]}>
+                  style={[styles.sendButton, ((!draft.trim() && pickedImages.length === 0 && pickedDocuments.length === 0) || sending) && styles.sendButtonDisabled]}>
                   {sending ? <ActivityIndicator size="small" color="#08111D" /> : <Text style={styles.sendButtonText}>↑</Text>}
                 </Pressable>
               </View>
@@ -584,7 +639,7 @@ function Suggestion({label, onPress}: {label: string; onPress: () => void}): Rea
   );
 }
 
-function MessageBubble({message, onPreview}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void}): React.JSX.Element {
+function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void}): React.JSX.Element {
   const isUser = message.role === 'user';
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
@@ -713,7 +768,7 @@ const styles = StyleSheet.create({
   activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border},
-  attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
+  attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},\n  documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},\n  pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},\n  pickedDocumentName: {maxWidth: 220, color: COLORS.text, fontSize: 11},\n  removeDocument: {paddingHorizontal: 5, paddingVertical: 2},\n  documentButtonText: {fontSize: 18, color: COLORS.muted},\n  messageFiles: {marginTop: 8, gap: 7},\n  messageFileCard: {minWidth: 190, maxWidth: 250, flexDirection: 'row', alignItems: 'center', gap: 9, padding: 9, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},\n  messageFileIcon: {fontSize: 20, color: COLORS.accent},\n  messageFileCopy: {flex: 1},\n  messageFileName: {fontSize: 12, color: COLORS.text, fontWeight: '600'},\n  messageFileMeta: {fontSize: 10, color: COLORS.muted, marginTop: 3},\n  messageFileOpen: {fontSize: 16, color: COLORS.accent},
   pickedImageWrap: {width: 62, height: 62, borderRadius: 10, overflow: 'visible'},
   pickedImage: {width: 62, height: 62, borderRadius: 10, backgroundColor: COLORS.surfaceRaised},
   removePickedImage: {position: 'absolute', right: -6, top: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#343B46', alignItems: 'center', justifyContent: 'center'},
