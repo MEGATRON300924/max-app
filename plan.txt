@@ -122,3 +122,10 @@ Last updated: 2026-11-21
 - Removed workflow-wide NODE_ENV=production so npm install installs the complete dependency set. NODE_ENV=production is now exported only inside the Gradle build step, after dependency installation and Android SDK setup.
 - The transformer remains a development/build dependency; no unnecessary runtime dependency promotion or Metro configuration workaround is needed.
 - Verification pending: merge this fix, rerun Codemagic, confirm :app:createBundleDebugJsAndAssets succeeds and both bundle-presence checks pass, then install the newly generated APK on-device.
+
+## 2026-11-21 — Codemagic bundle verification path correction
+
+- Reviewed the latest Codemagic build output: Gradle completed successfully and Metro generated the standalone JavaScript bundle at mobile/android/app/build/generated/assets/react/debug/index.android.bundle.
+- The post-build verification script incorrectly checked app/build/generated/assets/createBundleDebugJsAndAssets/index.android.bundle, causing the workflow to exit with status 1 after a successful Gradle build.
+- Updated codemagic.yaml to check the actual React Native Gradle Plugin output path. The APK archive check for assets/index.android.bundle remains in place.
+- Next verification: rerun the Codemagic workflow, confirm both bundle checks pass, then install the resulting APK and smoke-test launch without Metro.
