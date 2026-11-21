@@ -228,8 +228,8 @@ function AppRoot(): React.JSX.Element {
   }, [showToast]);
 
   const sendMessage = useCallback(async (value?: string) => {
-    const content = (value ?? draft).trim();
-    if ((!content && pickedImages.length === 0) || sending || !user) return;
+    const content = (value ?? draft).trim() || (pickedImages.length ? 'Please analyse the attached image.' : '');
+    if (!content || sending || !user) return;
 
     setDraft('');
     setSending(true);
@@ -454,7 +454,14 @@ function AppRoot(): React.JSX.Element {
                       ) : (
                         <ActivityIndicator size="small" color={COLORS.accent} />
                       )}
-                      <Text style={styles.activityText}>{activityText(activity)}</Text>
+                      <View style={styles.activityCopy}>
+                        <Text style={styles.activityText}>{activityText(activity)}</Text>
+                        {typeof activity?.progress === 'number' ? (
+                          <View style={styles.activityProgressTrack}>
+                            <View style={[styles.activityProgressFill, {width: `${activity.progress}%`}]} />
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
                   ) : null
                 }
@@ -698,7 +705,10 @@ const styles = StyleSheet.create({
   assistantBubble: {backgroundColor: COLORS.surface, borderTopLeftRadius: 5},
   messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
   activityRow: {flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 36, paddingTop: 4},
+  activityCopy: {flex: 1, gap: 5},
   activityText: {fontSize: 12, color: COLORS.muted},
+  activityProgressTrack: {height: 3, maxWidth: 180, borderRadius: 3, backgroundColor: COLORS.border, overflow: 'hidden'},
+  activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border},
   attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
