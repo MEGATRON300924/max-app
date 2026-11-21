@@ -95,3 +95,8 @@ Last updated: 2026-11-20
 - Voice/ElevenLabs work is intentionally deferred as requested.
 - Image attachments use the conversation attachment service. Document files now use MAX Cloud: PDF, TXT, MD, CSV, JSON and HTML upload; PDF analysis is server-side through Gemini; text formats are extracted locally; saved files reopen through the Android system viewer. Rich in-app PDF/HTML rendering and generated-file export/download workflows remain outstanding.
 - OAuth redirect syntax `com.maxai.ttfl:/oauthredirect` matches the Gradle AppAuth scheme; live MAX Auth client registration still needs the `validate:oauth` check to pass.
+
+## PR and CI status — 2026-11-21
+
+- Opened draft review PRs: Android app #4 (https://github.com/MEGATRON300924/max-app/pull/4) and backend #45 (https://github.com/MEGATRON300924/max-backend/pull/45). Both target `main`; neither has been merged or deployed.
+- Updated Android CI pull-request trigger to run against `main`. The latest CI result could not be retrieved from GitHub during this pass, so TypeScript, ESLint, Jest, OAuth validation and APK build remain unverified.
