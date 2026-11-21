@@ -1,11 +1,19 @@
 export type MessageRole = 'user' | 'assistant' | 'system';
 
-export interface ChatFileAttachment {\n  id: string;\n  name: string;\n  type: string;\n  sizeBytes: number;\n}\n\nexport interface ChatMessage {
+export interface ChatFileAttachment {
+  id: string;
+  name: string;
+  type: string;
+  sizeBytes: number;
+}
+
+export interface ChatMessage {
   id: string;
   role: MessageRole;
   content: string;
   createdAt?: string;
-  attachments?: ChatAttachment[];\n  files?: ChatFileAttachment[];
+  attachments?: ChatAttachment[];
+  files?: ChatFileAttachment[];
 }
 
 export interface ChatAttachment {
