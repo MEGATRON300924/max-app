@@ -7,16 +7,20 @@ export type PickedImage = {
   name: string;
   type: string;
   sizeBytes: number;
+  base64: string;
 };
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 export async function pickChatImages(): Promise<PickedImage[]> {
   const result = await launchImageLibrary({
     mediaType: 'photo',
     selectionLimit: 3,
-    includeBase64: false,
+    includeBase64: true,
+    quality: 0.65,
+    maxWidth: 1440,
+    maxHeight: 1440,
   });
   if (result.didCancel) return [];
   if (result.errorCode) throw new Error(result.errorMessage || 'Could not open your photo library.');
@@ -24,6 +28,7 @@ export async function pickChatImages(): Promise<PickedImage[]> {
     const type = asset.type || 'image/jpeg';
     const sizeBytes = asset.fileSize || 0;
     if (!asset.uri) throw new Error('The selected image has no readable file URI.');
+    if (!asset.base64) throw new Error('MAX could not prepare this image for analysis. Please choose another image.');
     if (!ALLOWED_TYPES.has(type)) throw new Error('MAX currently supports JPEG, PNG, WebP, GIF and AVIF images.');
     if (sizeBytes <= 0 || sizeBytes > MAX_IMAGE_BYTES) throw new Error('Each image must be smaller than 10 MB.');
     return {
@@ -31,6 +36,7 @@ export async function pickChatImages(): Promise<PickedImage[]> {
       name: asset.fileName || `max-image-${Date.now()}.jpg`,
       type,
       sizeBytes,
+      base64: asset.base64,
     };
   });
 }
