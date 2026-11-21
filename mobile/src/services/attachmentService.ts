@@ -29,7 +29,7 @@ export async function pickChatImages(): Promise<PickedImage[]> {
     const sizeBytes = asset.fileSize || 0;
     if (!asset.uri) throw new Error('The selected image has no readable file URI.');
     if (!asset.base64) throw new Error('MAX could not prepare this image for analysis. Please choose another image.');
-    if (!ALLOWED_TYPES.has(type)) throw new Error('MAX currently supports JPEG, PNG, WebP, GIF and AVIF images.');
+    if (!ALLOWED_TYPES.has(type)) throw new Error('MAX currently supports JPEG, PNG, WebP and GIF images.');
     if (sizeBytes <= 0 || sizeBytes > MAX_IMAGE_BYTES) throw new Error('Each image must be smaller than 10 MB.');
     return {
       uri: asset.uri,
