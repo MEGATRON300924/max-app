@@ -290,6 +290,7 @@ export class MaxApi {
     handlers: StreamHandlers,
     deviceId?: string,
     attachmentIds: string[] = [],
+    imageContext = '',
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       void (async () => {
@@ -368,7 +369,7 @@ export class MaxApi {
         xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
         xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
         xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
-        xhr.send(JSON.stringify({content, attachmentIds}));
+        xhr.send(JSON.stringify({content, attachmentIds, imageContext}));
       } catch (error) {
         reject(error instanceof Error ? error : new Error('Unable to send your message.'));
       }
