@@ -60,3 +60,12 @@ Last updated: 2026-11-20
 - OAuth sign-in, refresh-token rotation, sign-out and account-profile checks on a real device
 - Chat history, streaming, activity events, file transfers, voice, MAX Home and notifications tested end-to-end
 - Battery/background tests and Android API 26+ compatibility checks
+
+## 2026-11-21 implementation update
+
+- Fixed the missing React `useMemo` import in `mobile/App.tsx` (commit `0c04796`).
+- Added `.github/workflows/android.yml` with independent JavaScript quality checks and Android debug APK build jobs.
+- Workflow installs Node 22, Java 17 and Android SDK platform/build-tools 37; prepares checked-in base64 native assets; runs TypeScript, ESLint and Jest; builds `assembleDebug`; uploads the APK artifact when the APK exists.
+- The workflow is configured for pushes, pull requests targeting `feat/max-ai-react-native`, and manual dispatch.
+- No APK or successful workflow result is claimed until GitHub Actions reports a completed build and the artifact is verified.
+- Remaining integration work: verify the MAX Auth OAuth redirect/client registration; reconcile MAX Home linking and package ID with MAX Auth; validate notification SSE contract and native service; complete missing chat capabilities and shared activity event behavior; execute Android/device integration tests.
