@@ -93,5 +93,5 @@ Last updated: 2026-11-20
 - Added Jest coverage for fragmented SSE parsing and the shared thinking/working/MAX Home activity contract.
 - Added MAX Auth redirect/client validation to the Android CI quality job.
 - Voice/ElevenLabs work is intentionally deferred as requested.
-- Remaining file parity: Android currently supports image attachments and image previews/analysis. PDF and text/document upload, native PDF/HTML preview, and generated-file download are not yet implemented. The backend's signed conversation attachment route is image-only (JPEG, PNG, WebP, GIF, AVIF; 10 MB each).
+- Image attachments use the conversation attachment service. Document files now use MAX Cloud: PDF, TXT, MD, CSV, JSON and HTML upload; PDF analysis is server-side through Gemini; text formats are extracted locally; saved files reopen through the Android system viewer. Rich in-app PDF/HTML rendering and generated-file export/download workflows remain outstanding.
 - OAuth redirect syntax `com.maxai.ttfl:/oauthredirect` matches the Gradle AppAuth scheme; live MAX Auth client registration still needs the `validate:oauth` check to pass.
