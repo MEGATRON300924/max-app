@@ -10,6 +10,12 @@
 
     <queries>
         <package android:name="com.maxhome.ttfl" />
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/pdf" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/plain" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/markdown" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/csv" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/json" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/html" /></intent>
     </queries>
 
     <application
