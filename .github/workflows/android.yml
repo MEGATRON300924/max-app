@@ -1,13 +1,8 @@
 name: MAX AI Android CI
 
+# GitHub-hosted runners are currently unavailable for this private repository.
+# Keep this workflow manually dispatchable; Codemagic is the active APK build path.
 on:
-  push:
-    branches:
-      - main
-      - feat/max-ai-react-native
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
