@@ -18,6 +18,33 @@ workflows:
           cd mobile
           npm run prestart
 
+      - name: Verify original MAX orb asset
+        script: |
+          cd mobile
+          test -s assets/max-orb.webm
+          cmp ../assets/max-orb.webm assets/max-orb.webm
+          echo "Verified the bundled orb is byte-for-byte identical to the repository source."
+
+      - name: Run TypeScript checks
+        script: |
+          cd mobile
+          npm run typecheck
+
+      - name: Run ESLint
+        script: |
+          cd mobile
+          npm run lint
+
+      - name: Run Jest tests
+        script: |
+          cd mobile
+          npm test -- --runInBand
+
+      - name: Validate MAX Auth Android OAuth client
+        script: |
+          cd mobile
+          npm run validate:oauth
+
       - name: Configure Android SDK
         script: |
           export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
