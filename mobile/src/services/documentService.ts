@@ -58,11 +58,13 @@ export async function pickChatDocuments(): Promise<PickedDocument[]> {
       type: [types.pdf, types.plainText, types.csv, types.json, 'text/markdown', 'text/html'],
       allowMultiSelection: true,
     });
+    const files = selected.map(file => ({
+      uri: file.uri,
+      fileName: file.name || 'document',
+    }));
+    if (files.length === 0) return [];
     const copies = await keepLocalCopy({
-      files: selected.map(file => ({
-        uri: file.uri,
-        fileName: file.name || 'document',
-      })),
+      files: files as [typeof files[number], ...typeof files],
       destination: 'cachesDirectory',
     });
     const prepared: PickedDocument[] = [];
