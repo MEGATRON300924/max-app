@@ -257,3 +257,11 @@ Last updated: 2026-11-22
 - Narrowed the Keychain result before reading the optional external device password.
 - Replaced the guest placeholder letter with the checked-in MAX AI logo asset.
 - These are source fixes for the TypeScript errors reported from Codemagic. They have not yet been confirmed by a fresh TypeScript run; rerun the Codemagic workflow and share any remaining diagnostics.
+
+## 2026-11-22 — Full TypeScript audit follow-up
+
+- Reviewed the complete tracked React Native TypeScript surface from the repository tree: App.tsx, all src/config and src/services TypeScript modules, test files, chat types and declarations.
+- Removed the unsupported StatusBar backgroundColor JSX prop. Android status-bar colour is already defined in mobile/android/app/src/main/res/values/styles.xml as #090A0C, so the native appearance remains configured without relying on a removed JS prop.
+- Corrected react-native-app-auth v9 refresh invocation to pass the required second argument object: refresh(authConfig, { refreshToken }).
+- Confirmed mobile/tsconfig.json includes both **/*.ts and **/*.tsx and excludes node_modules/Pods, so the Codemagic tsc --noEmit gate checks application source, declarations and TypeScript tests together.
+- No local TypeScript compiler run is available in this session. The full project typecheck remains unverified until the next Codemagic run; address any further diagnostics it reports before treating the audit as complete.
