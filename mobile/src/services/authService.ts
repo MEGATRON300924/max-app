@@ -6,6 +6,7 @@ import type {MaxUser} from '../types/chat';
 type StoredSession = {
   accessToken: string;
   refreshToken?: string;
+  idToken?: string;
   expiresAt?: number;
 };
 
@@ -17,11 +18,7 @@ const authConfig = {
   redirectUrl: AppConfig.redirectUrl,
   scopes: [...AppConfig.scopes],
   usePKCE: true,
-  serviceConfiguration: {
-    authorizationEndpoint: `${AppConfig.authBase}/oauth/authorize`,
-    tokenEndpoint: `${AppConfig.authBase}/oauth/token`,
-    revocationEndpoint: `${AppConfig.authBase}/oauth/revoke`,
-  },
+  issuer: AppConfig.authIssuer,
   additionalParameters: {prompt: 'select_account'},
 };
 
@@ -57,7 +54,7 @@ class MaxAuthService {
       if (!stored) return null;
 
       const parsed = JSON.parse(stored.password) as StoredSession;
-      if (!parsed.accessToken) {
+      if (!parsed.accessToken || !parsed.idToken) {
         await this.clearSession();
         return null;
       }
@@ -80,13 +77,14 @@ class MaxAuthService {
 
   async signIn(): Promise<MaxUser> {
     const result = await authorize(authConfig);
-    if (!result.accessToken) {
-      throw new Error('MAX Auth did not return an access token.');
+    if (!result.accessToken || !result.idToken) {
+      throw new Error('MAX Auth did not return both an access token and an OpenID Connect ID token. Check the MAX Auth OIDC configuration.');
     }
 
     this.session = {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
+      idToken: result.idToken,
       expiresAt: result.accessTokenExpirationDate
         ? Date.parse(result.accessTokenExpirationDate)
         : undefined,
@@ -142,6 +140,7 @@ class MaxAuthService {
       this.session = {
         accessToken: result.accessToken,
         refreshToken: result.refreshToken || refreshToken,
+        idToken: result.idToken || this.session?.idToken,
         expiresAt: result.accessTokenExpirationDate
           ? Date.parse(result.accessTokenExpirationDate)
           : undefined,
