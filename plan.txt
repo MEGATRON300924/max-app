@@ -1,6 +1,6 @@
 # MAX AI React Native Migration Plan
 
-Last updated: 2026-11-21
+Last updated: 2026-11-22
 
 ## Confirmed architecture decisions
 
@@ -229,3 +229,11 @@ Last updated: 2026-11-21
 - Before the next Codemagic run: install dependencies, run `npm run typecheck`, `npm run lint`, `npm test -- --runInBand`, run `npm run validate:oauth`, then build `assembleDebug` and verify the embedded JS bundle and original orb asset.
 - Physical-device acceptance still required: guest-first launch, orb playback and background pause/resume, fresh MAX Auth sign-in, chat send/history, image/document attachments, notifications opt-in/out, and sign-out/session restore.
 - Native Now Playing integration (YouTube/Spotify), MAX Home cross-app identity/handoff, and remaining webchat parity are still outstanding; do not mark the Android app complete until these are implemented or explicitly scoped out.
+
+
+## 2026-11-22 — Build workflow and orb lifecycle follow-up
+
+- Adjusted the orb's initial app-state handling so a temporarily unresolved Android AppState does not leave the welcome video paused on first render. The AppState listener pauses it when the app becomes inactive/backgrounded.
+- Changed `.github/workflows/android.yml` to manual dispatch only. Recent GitHub Actions attempts failed before any job steps or runner logs were provisioned; the workflow is retained for later manual use, while Codemagic remains the intended APK pipeline.
+- Relevant commits: `d6ad0a1` (video dependency), `9aa4e31` (Metro WebM assets), `ff0e01c` (copy original orb into the RN asset directory), `2c78f3f` (guest welcome video), `4d659c4` (AppState startup handling), `071dfb0` (manual-only GitHub Actions workflow), and `7a0ffaf` (this plan update).
+- These are source-level changes only. Dependency installation, TypeScript/lint/Jest, Gradle assembly, embedded asset inspection, playback decoding and physical-device lifecycle testing have not yet run.
