@@ -656,7 +656,7 @@ function AppRoot(): React.JSX.Element {
                   </Pressable>
                 ) : (
                   <Pressable style={styles.accountRow} onPress={openSettings}>
-                    <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>M</Text></View>
+                    <Image source={require("./assets/max-ai-icon.png")} style={styles.avatar} resizeMode="contain" />
                     <View style={styles.accountCopy}>
                       <Text style={styles.accountName}>Guest mode</Text>
                       <Text style={styles.accountEmail}>Sign in to sync your chats</Text>
@@ -737,7 +737,7 @@ function GuestSettingsScreen({
         <Text style={styles.settingsTitle}>Settings</Text>
       </View>
       <View style={styles.profileCard}>
-        <View style={styles.profileAvatarFallback}><Text style={styles.profileAvatarText}>M</Text></View>
+        <Image source={require("./assets/max-ai-icon.png")} style={styles.profileAvatar} resizeMode="contain" />
         <Text style={styles.profileName}>Guest mode</Text>
         <Text style={styles.accountEmail}>Sign in to access your MAX Account settings.</Text>
       </View>
