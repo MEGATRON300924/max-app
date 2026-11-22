@@ -203,3 +203,12 @@ Last updated: 2026-11-21
 - The mobile Sign up action now opens MAX Auth's real `/create-account` page on the official MAX Auth frontend; Log in continues through native Authorization Code + PKCE. Registration requires email verification and then a separate sign-in.
 - The existing Android foreground service remains only the opt-in notification stream. The separate MAX ecosystem identity broker/foreground process for saved MAX accounts and authorized MAX Home/other apps remains outstanding; the notification device-session credential is not a substitute.
 - Verification still required: apply/deploy the new database migration, run backend and mobile tests, validate the live issuer/JWKS/client redirect registration, then test sign-in, ID-token validation, userinfo subject, refresh rotation, restart and sign-out on a physical Android device.
+
+
+## 2026-11-22 — Latest source verification
+
+- Verified that mobile/App.tsx no longer contains the full-screen authLoading return; the app renders the chat shell while MAX Auth restores the existing session.
+- Verified the guest Log in and Sign up actions use different handlers. Log in uses native AppAuth; Sign up opens the official MAX Auth frontend registration route. Both actions are protected against overlapping auth attempts.
+- Verified the native auth service now uses issuer-based OIDC discovery, requires an access token plus ID token after authorization, stores the ID token in Android Keychain, and retains it when refresh responses omit a replacement.
+- Verified backend nonce propagation across the OAuth authorize query, signed authorization request, authorization-code database record and RS256 ID token.
+- Source-level verification only. No backend build/test, migration execution, Render deployment, Codemagic build or physical-device OAuth test has been performed in this pass.
