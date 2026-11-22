@@ -4,6 +4,7 @@ import {
   AppState,
   FlatList,
   Image,
+  Linking,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,6 +18,7 @@ import {
 } from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
+import {AppConfig} from './src/config/appConfig';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
 import type {ChatAttachment, ChatFileAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
@@ -388,11 +390,21 @@ function AppRoot(): React.JSX.Element {
     try {
       await maxAuth.signIn();
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'MAX sign-in was not completed.');
+      const message = error instanceof Error ? error.message : 'MAX sign-in was not completed.';
+      setAuthError(message);
+      showToast(message);
     } finally {
       setAuthLoading(false);
     }
-  }, []);
+  }, [showToast]);
+
+  const signUp = useCallback(async () => {
+    try {
+      await Linking.openURL(`${AppConfig.authFrontendBase}/create-account`);
+    } catch {
+      showToast('MAX Account registration could not be opened. Please try again.');
+    }
+  }, [showToast]);
 
   const signOut = useCallback(async () => {
     await maxNotificationService.disable();
@@ -555,10 +567,13 @@ function AppRoot(): React.JSX.Element {
                 </Pressable>
               </View>
               <Text style={styles.disclaimer}>MAX can make mistakes. Check important information.</Text>
-              {!user ? <View style={styles.guestActions}>
-                <Pressable disabled={authLoading} style={[styles.guestButton, styles.guestButtonPrimary, authLoading && styles.guestButtonDisabled]} onPress={signIn}><Text style={styles.guestButtonPrimaryText}>Log in</Text></Pressable>
-                <Pressable disabled={authLoading} style={[styles.guestButton, authLoading && styles.guestButtonDisabled]} onPress={signIn}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
-              </View> : null}
+              {!user ? <>
+                {authError ? <Text style={styles.disclaimer}>{authError}</Text> : null}
+                <View style={styles.guestActions}>
+                  <Pressable disabled={authLoading} style={[styles.guestButton, styles.guestButtonPrimary, authLoading && styles.guestButtonDisabled]} onPress={signIn}><Text style={styles.guestButtonPrimaryText}>Log in</Text></Pressable>
+                  <Pressable style={styles.guestButton} onPress={signUp}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
+                </View>
+              </> : null}
             </View>
           </KeyboardAvoidingView>
         )}
