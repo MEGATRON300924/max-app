@@ -182,3 +182,14 @@ Last updated: 2026-11-21
 - The consolidated delivery gate includes MAX Auth end-to-end, chat/webchat parity, original orb video, real YouTube/Spotify Now Playing integration, attachment/document regressions, MAX Home/notification integration where supported by live backend contracts, automated checks, standalone APK verification and release-readiness review.
 - Do not claim completion from source edits or a successful Gradle compile alone. Verify the APK bundle, installation/startup, guest flow and available device/runtime paths. Hardware/device-only checks that cannot be run remotely must be explicitly marked for the user's final on-device smoke test.
 - Build execution is through Codemagic; no intermediate APK download should be requested unless needed to diagnose a blocking failure.
+
+
+## 2026-11-22 — Guest-first startup and identity-service clarification
+
+- Removed the full-screen MAX Account restoration/loading gate from the React Native app. The chat screen and composer now render immediately while an existing MAX Auth session is restored asynchronously; no login-first screen should block chat startup.
+- Kept guest account actions disabled while the initial session restore or an OAuth attempt is in progress, avoiding competing auth launches.
+- The current Android foreground service is specifically the opt-in MAX Notifications SSE connection. Its Android Keystore-encrypted session is a notification-device credential, not a saved MAX Account identity store and must not be reused as one.
+- A separate MAX identity service is still required for ecosystem account reuse by MAX Home and other authorized apps. It must use Android bound-service IPC, caller package/signature allowlisting, scoped short-lived capability exchange, encrypted on-device account references, and explicit user/account selection; never hand raw OAuth refresh tokens to client apps.
+- MAX Auth inspection found that the current mobile auth service stores access/refresh tokens and calls /oauth/userinfo, but does not persist or explicitly validate the OpenID Connect ID token returned by the authorization response. The previously reported Invalid ID Token remains unresolved; do not claim token exchange or ID-token verification works until the real MAX Auth discovery/JWKS/client configuration and a fresh device sign-in are tested.
+- The Log in and Sign up controls still share the same signIn handler. The exact supported MAX Auth registration entry point must be verified against the live MAX Auth/webchat flow before wiring a distinct sign-up action; do not guess a screen_hint or registration URL.
+- Branding rule: no synthetic provider marks, generic M assistant logos, or fabricated feature icons. Use checked-in official assets only; request missing official logo files before implementing those feature marks.
