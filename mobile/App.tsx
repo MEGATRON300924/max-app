@@ -459,14 +459,22 @@ function AppRoot(): React.JSX.Element {
         </View>
 
         {screen === 'settings' ? (
-          <SettingsScreen
-            user={user}
-            notificationsEnabled={notificationsEnabled}
-            notificationsBusy={notificationsBusy}
-            onToggleNotifications={toggleNotifications}
-            onBack={() => setScreen('chat')}
-            onSignOut={signOut}
-          />
+          user ? (
+            <SettingsScreen
+              user={user}
+              notificationsEnabled={notificationsEnabled}
+              notificationsBusy={notificationsBusy}
+              onToggleNotifications={toggleNotifications}
+              onBack={() => setScreen('chat')}
+              onSignOut={signOut}
+            />
+          ) : (
+            <GuestSettingsScreen
+              onBack={() => setScreen('chat')}
+              onSignIn={signIn}
+              onSignUp={signUp}
+            />
+          )
         ) : (
           <KeyboardAvoidingView
             style={styles.chatArea}
@@ -506,7 +514,7 @@ function AppRoot(): React.JSX.Element {
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
                 renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} />}
-                ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : null}
+                ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : undefined}
                 ListFooterComponent={
                   sending ? (
                     <View style={styles.activityRow}>
@@ -524,7 +532,7 @@ function AppRoot(): React.JSX.Element {
                         ) : null}
                       </View>
                     </View>
-                  ) : null
+                  ) : undefined
                 }
               />
             )}
@@ -633,18 +641,29 @@ function AppRoot(): React.JSX.Element {
                 )}
               />
               <View style={styles.drawerFooter}>
-                <Pressable style={styles.accountRow} onPress={openSettings}>
-                  {user.picture ? (
-                    <Image source={{uri: user.picture}} style={styles.avatar} />
-                  ) : (
-                    <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials(user.name)}</Text></View>
-                  )}
-                  <View style={styles.accountCopy}>
-                    <Text numberOfLines={1} style={styles.accountName}>{user.name}</Text>
-                    <Text numberOfLines={1} style={styles.accountEmail}>{user.email}</Text>
-                  </View>
-                  <Text style={styles.chevron}>›</Text>
-                </Pressable>
+                {user ? (
+                  <Pressable style={styles.accountRow} onPress={openSettings}>
+                    {user.picture ? (
+                      <Image source={{uri: user.picture}} style={styles.avatar} />
+                    ) : (
+                      <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials(user.name)}</Text></View>
+                    )}
+                    <View style={styles.accountCopy}>
+                      <Text numberOfLines={1} style={styles.accountName}>{user.name}</Text>
+                      <Text numberOfLines={1} style={styles.accountEmail}>{user.email}</Text>
+                    </View>
+                    <Text style={styles.chevron}>›</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable style={styles.accountRow} onPress={openSettings}>
+                    <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>M</Text></View>
+                    <View style={styles.accountCopy}>
+                      <Text style={styles.accountName}>Guest mode</Text>
+                      <Text style={styles.accountEmail}>Sign in to sync your chats</Text>
+                    </View>
+                    <Text style={styles.chevron}>›</Text>
+                  </Pressable>
+                )}
                 <Pressable style={styles.settingsButton} onPress={openSettings}>
                   <Text style={styles.settingsButtonText}>Settings</Text>
                 </Pressable>
@@ -698,6 +717,36 @@ function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; 
           </View>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+function GuestSettingsScreen({
+  onBack,
+  onSignIn,
+  onSignUp,
+}: {
+  onBack: () => void;
+  onSignIn: () => void;
+  onSignUp: () => void;
+}): React.JSX.Element {
+  return (
+    <View style={styles.settingsScreen}>
+      <View style={styles.settingsHeading}>
+        <Pressable onPress={onBack}><Text style={styles.backText}>‹  Back</Text></Pressable>
+        <Text style={styles.settingsTitle}>Settings</Text>
+      </View>
+      <View style={styles.profileCard}>
+        <View style={styles.profileAvatarFallback}><Text style={styles.profileAvatarText}>M</Text></View>
+        <Text style={styles.profileName}>Guest mode</Text>
+        <Text style={styles.accountEmail}>Sign in to access your MAX Account settings.</Text>
+      </View>
+      <Pressable style={styles.signOutButton} onPress={onSignIn}>
+        <Text style={styles.signOutText}>Log in</Text>
+      </Pressable>
+      <Pressable style={styles.settingsButton} onPress={onSignUp}>
+        <Text style={styles.settingsButtonText}>Create an account</Text>
+      </Pressable>
     </View>
   );
 }
