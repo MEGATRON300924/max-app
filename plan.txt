@@ -237,3 +237,12 @@ Last updated: 2026-11-22
 - Changed `.github/workflows/android.yml` to manual dispatch only. Recent GitHub Actions attempts failed before any job steps or runner logs were provisioned; the workflow is retained for later manual use, while Codemagic remains the intended APK pipeline.
 - Relevant commits: `d6ad0a1` (video dependency), `9aa4e31` (Metro WebM assets), `ff0e01c` (copy original orb into the RN asset directory), `2c78f3f` (guest welcome video), `4d659c4` (AppState startup handling), `071dfb0` (manual-only GitHub Actions workflow), and `7a0ffaf` (this plan update).
 - These are source-level changes only. Dependency installation, TypeScript/lint/Jest, Gradle assembly, embedded asset inspection, playback decoding and physical-device lifecycle testing have not yet run.
+
+## 2026-11-22 — Codemagic quality gates
+
+- Expanded the existing single Codemagic Android workflow; GitHub Actions remains unused because the account has reached its Actions usage limit.
+- After dependency installation and native asset preparation, Codemagic now verifies that mobile/assets/max-orb.webm exists and is byte-for-byte identical to the original repository asset.
+- Added sequential TypeScript, ESLint and Jest checks, followed by live MAX Auth Android OAuth client validation.
+- The Android SDK configuration and standalone assembleDebug step remain after the quality gates. The APK is still required to contain assets/index.android.bundle, and the generated bundle file is checked after Gradle.
+- The workflow has been updated in source only. No Codemagic build was started from this session, so none of these checks, OAuth validation, Gradle compilation or APK verification is claimed as passed.
+- Next: run the max-ai-android-debug workflow in Codemagic. If a gate fails, use its build log to fix the actual reported issue before producing the consolidated APK. Physical-device playback and sign-in checks remain separate acceptance tests.
