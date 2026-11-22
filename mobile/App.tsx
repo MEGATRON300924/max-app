@@ -571,7 +571,7 @@ function AppRoot(): React.JSX.Element {
                 {authError ? <Text style={styles.disclaimer}>{authError}</Text> : null}
                 <View style={styles.guestActions}>
                   <Pressable disabled={authLoading} style={[styles.guestButton, styles.guestButtonPrimary, authLoading && {opacity: 0.55}]} onPress={signIn}><Text style={styles.guestButtonPrimaryText}>Log in</Text></Pressable>
-                  <Pressable style={styles.guestButton} onPress={signUp}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
+                  <Pressable disabled={authLoading} style={[styles.guestButton, authLoading && {opacity: 0.55}]} onPress={signUp}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
                 </View>
               </> : null}
             </View>
