@@ -244,7 +244,8 @@ function AppRoot(): React.JSX.Element {
 
   const sendMessage = useCallback(async (value?: string) => {
     const content = (value ?? draft).trim() || (pickedImages.length ? 'Please analyse the attached image.' : pickedDocuments.length ? 'Please review the attached document(s).' : '');
-    if (!content || sending || !user) return;
+    if (!content || sending) return;
+    if (!user) { showToast('Sign in to your MAX Account to send messages and sync your chats.'); return; }
 
     setDraft('');
     setSending(true);
@@ -437,26 +438,6 @@ function AppRoot(): React.JSX.Element {
     );
   }
 
-  if (!user) {
-    return (
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.welcome}>
-          <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
-          <View style={styles.brandMark}><Text style={styles.brandMarkText}>M</Text></View>
-          <Text style={styles.brandTitle}>MAX AI</Text>
-          <Text style={styles.welcomeDescription}>
-            One connected ecosystem. A more useful way to get things done.
-          </Text>
-          <Pressable style={styles.primaryButton} onPress={signIn}>
-            <Text style={styles.primaryButtonText}>Continue with MAX Account</Text>
-          </Pressable>
-          {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
-          <Text style={styles.smallMuted}>Secure sign-in powered by MAX Auth</Text>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    );
-  }
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
@@ -466,7 +447,7 @@ function AppRoot(): React.JSX.Element {
             <Text style={styles.headerIconText}>☰</Text>
           </Pressable>
           <Pressable style={styles.headerBrand} onPress={() => setScreen('chat')}>
-            <Text style={styles.headerTitle}>MAX AI</Text>
+            <Image source={require("./assets/max-ai-icon.png")} style={styles.headerLogo} resizeMode="contain" />
           </Pressable>
           <Pressable accessibilityLabel="Start a new chat" onPress={startNewChat} style={styles.headerIcon}>
             <Text style={styles.headerIconText}>＋</Text>
@@ -489,8 +470,8 @@ function AppRoot(): React.JSX.Element {
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
-                <Text style={styles.greeting}>Hello, {user.name.split(' ')[0]}</Text>
-                <Text style={styles.emptyTitle}>What can I help you with?</Text>
+                <Text style={styles.greeting}>{user ? `Hello, ${user.name.split(' ')[0]}` : 'The MAX AI Ecosystem'}</Text>
+                <Text style={styles.emptyTitle}>{user ? 'What can I help you with?' : 'MAX AI is here to help you'}</Text>
                 <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex])}>
                   <Text style={styles.promptText}>{PROMPTS[promptIndex]}</Text>
                   <Text style={styles.promptArrow}>↗</Text>
@@ -586,6 +567,10 @@ function AppRoot(): React.JSX.Element {
                 </Pressable>
               </View>
               <Text style={styles.disclaimer}>MAX can make mistakes. Check important information.</Text>
+              {!user ? <View style={styles.guestActions}>
+                <Pressable style={[styles.guestButton, styles.guestButtonPrimary]} onPress={signIn}><Text style={styles.guestButtonPrimaryText}>Log in</Text></Pressable>
+                <Pressable style={styles.guestButton} onPress={signIn}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
+              </View> : null}
             </View>
           </KeyboardAvoidingView>
         )}
@@ -665,7 +650,7 @@ function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; 
   const isUser = message.role === 'user';
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
-      {!isUser ? <View style={styles.assistantAvatar}><Text style={styles.assistantAvatarText}>M</Text></View> : null}
+      {!isUser ? <Image source={require("./assets/max-ai-icon.png")} style={styles.assistantAvatar} resizeMode="cover" /> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
         {message.content ? <Text selectable style={styles.messageText}>{message.content}</Text> : null}
         {message.files?.length ? (
@@ -764,8 +749,12 @@ const styles = StyleSheet.create({
   app: {flex: 1, backgroundColor: COLORS.background},
   centered: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', gap: 16},
   welcome: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32},
-  brandMark: {width: 64, height: 64, borderRadius: 20, backgroundColor: '#172B45', alignItems: 'center', justifyContent: 'center', marginBottom: 18},
-  brandMarkText: {fontSize: 34, fontWeight: '800', color: COLORS.accent},
+  headerLogo: {width: 30, height: 30},
+  guestActions: {flexDirection: 'row', gap: 10, paddingHorizontal: 8, paddingBottom: 8},
+  guestButton: {flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center'},
+  guestButtonPrimary: {backgroundColor: '#2563EB'},
+  guestButtonText: {fontSize: 15, fontWeight: '700', color: '#111827'},
+  guestButtonPrimaryText: {fontSize: 15, fontWeight: '700', color: '#FFFFFF'},
   brandTitle: {fontSize: 28, fontWeight: '800', color: COLORS.text, letterSpacing: 1},
   welcomeDescription: {fontSize: 15, lineHeight: 23, color: COLORS.muted, textAlign: 'center', marginTop: 12, marginBottom: 28, maxWidth: 300},
   primaryButton: {backgroundColor: COLORS.accent, borderRadius: 14, paddingVertical: 15, paddingHorizontal: 24, minWidth: '100%', alignItems: 'center'},
@@ -791,8 +780,7 @@ const styles = StyleSheet.create({
   messageList: {paddingHorizontal: 14, paddingTop: 18, paddingBottom: 24, gap: 18},
   messageRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 9, maxWidth: '100%'},
   userMessageRow: {justifyContent: 'flex-end'},
-  assistantAvatar: {width: 28, height: 28, borderRadius: 10, backgroundColor: '#172B45', alignItems: 'center', justifyContent: 'center', marginTop: 2},
-  assistantAvatarText: {fontSize: 14, fontWeight: '800', color: COLORS.accent},
+  assistantAvatar: {width: 28, height: 28, borderRadius: 9, marginTop: 2},
   messageBubble: {maxWidth: '86%', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 16},
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
   assistantBubble: {backgroundColor: COLORS.surface, borderTopLeftRadius: 5},

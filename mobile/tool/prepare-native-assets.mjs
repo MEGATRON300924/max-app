@@ -44,6 +44,8 @@ for (const [source, output, minimum] of assets) {
 }
 
 const iconSource = path.resolve(mobileRoot, '..', 'assets', 'max-ai-icon.png');
+await copyFile(iconSource, path.join(mobileRoot, 'assets', 'max-ai-icon.png'));
+process.stdout.write('Prepared MAX AI UI logo from assets/max-ai-icon.png\\n');
 const iconDirectory = path.join(mobileRoot, 'android/app/src/main/res/drawable-nodpi');
 await mkdir(iconDirectory, {recursive: true});
 await copyFile(iconSource, path.join(iconDirectory, 'max_ai_icon.png'));
