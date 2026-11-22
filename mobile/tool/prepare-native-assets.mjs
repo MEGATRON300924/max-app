@@ -50,3 +50,13 @@ const iconDirectory = path.join(mobileRoot, 'android/app/src/main/res/drawable-n
 await mkdir(iconDirectory, {recursive: true});
 await copyFile(iconSource, path.join(iconDirectory, 'max_ai_icon.png'));
 process.stdout.write('Prepared Android launcher logo from assets/max-ai-icon.png\\n');
+
+const orbSource = path.resolve(mobileRoot, '..', 'assets', 'max-orb.webm');
+const orbDestination = path.join(mobileRoot, 'assets', 'max-orb.webm');
+await mkdir(path.dirname(orbDestination), {recursive: true});
+const orbSourceStats = await stat(orbSource);
+if (orbSourceStats.size < 100_000) {
+  throw new Error('The original MAX orb video asset is missing or unexpectedly small.');
+}
+await copyFile(orbSource, orbDestination);
+process.stdout.write(`Prepared original MAX orb video ( ${orbSourceStats.size} bytes )\\n`);
