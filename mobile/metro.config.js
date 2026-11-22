@@ -8,7 +8,7 @@ module.exports = mergeConfig(defaultConfig, {
     babelTransformerPath: require.resolve('react-native-svg-transformer'),
   },
   resolver: {
-    assetExts: assetExts.filter(extension => extension !== 'svg'),
+    assetExts: [...assetExts.filter(extension => extension !== 'svg' && extension !== 'webm'), 'webm'],
     sourceExts: [...sourceExts, 'svg'],
   },
 });
