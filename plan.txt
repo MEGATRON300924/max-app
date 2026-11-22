@@ -193,3 +193,13 @@ Last updated: 2026-11-21
 - MAX Auth inspection found that the current mobile auth service stores access/refresh tokens and calls /oauth/userinfo, but does not persist or explicitly validate the OpenID Connect ID token returned by the authorization response. The previously reported Invalid ID Token remains unresolved; do not claim token exchange or ID-token verification works until the real MAX Auth discovery/JWKS/client configuration and a fresh device sign-in are tested.
 - The Log in and Sign up controls still share the same signIn handler. The exact supported MAX Auth registration entry point must be verified against the live MAX Auth/webchat flow before wiring a distinct sign-up action; do not guess a screen_hint or registration URL.
 - Branding rule: no synthetic provider marks, generic M assistant logos, or fabricated feature icons. Use checked-in official assets only; request missing official logo files before implementing those feature marks.
+
+
+## 2026-11-22 — OIDC nonce and native account-entry integration
+
+- Native MAX Auth now uses issuer-based OIDC discovery rather than duplicating authorization/token endpoint URLs. The authorization response must include both access_token and id_token; the ID token is retained securely with the session and retained across refreshes when the refresh response does not issue a new one.
+- Confirmed MAX Auth signs RS256 ID tokens and publishes its JWKS endpoint. The native authorization request includes an OIDC nonce by default, but the backend previously discarded that nonce before signing the ID token. This is a concrete candidate cause of the earlier “Invalid ID Token” failure.
+- Added nonce propagation from the OAuth authorization request into the signed ID token, with bounded validation and storage on the authorization-code record. Added a Prisma schema field and SQL migration; the migration must be applied and deployed before the mobile OIDC flow can pass.
+- The mobile Sign up action now opens MAX Auth's real `/create-account` page on the official MAX Auth frontend; Log in continues through native Authorization Code + PKCE. Registration requires email verification and then a separate sign-in.
+- The existing Android foreground service remains only the opt-in notification stream. The separate MAX ecosystem identity broker/foreground process for saved MAX accounts and authorized MAX Home/other apps remains outstanding; the notification device-session credential is not a substitute.
+- Verification still required: apply/deploy the new database migration, run backend and mobile tests, validate the live issuer/JWKS/client redirect registration, then test sign-in, ID-token validation, userinfo subject, refresh rotation, restart and sign-out on a physical Android device.
