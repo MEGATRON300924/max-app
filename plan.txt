@@ -246,3 +246,14 @@ Last updated: 2026-11-22
 - The Android SDK configuration and standalone assembleDebug step remain after the quality gates. The APK is still required to contain assets/index.android.bundle, and the generated bundle file is checked after Gradle.
 - The workflow has been updated in source only. No Codemagic build was started from this session, so none of these checks, OAuth validation, Gradle compilation or APK verification is claimed as passed.
 - Next: run the max-ai-android-debug workflow in Codemagic. If a gate fails, use its build log to fix the actual reported issue before producing the consolidated APK. Physical-device playback and sign-in checks remain separate acceptance tests.
+
+## 2026-11-22 — TypeScript build-error remediation
+
+- Fixed nullable account rendering in App.tsx: settings now has a guest state, and the drawer renders the signed-in account row only when a MAX user exists.
+- Changed FlatList header/footer empty branches from null to undefined to satisfy the React Native component prop types.
+- Corrected the image picker quality value to the supported 0.7 literal.
+- Narrowed the AppAuth prompt parameter to the supported select_account literal.
+- Guarded empty document selections before calling keepLocalCopy and supplied its required non-empty tuple type.
+- Narrowed the Keychain result before reading the optional external device password.
+- Replaced the guest placeholder letter with the checked-in MAX AI logo asset.
+- These are source fixes for the TypeScript errors reported from Codemagic. They have not yet been confirmed by a fresh TypeScript run; rerun the Codemagic workflow and share any remaining diagnostics.
