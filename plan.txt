@@ -135,7 +135,7 @@ Last updated: 2026-11-21
 - User tested the Codemagic APK and reported that it opened a mandatory MAX Auth screen instead of the MAX Chat chat/welcome experience. The sign-in attempt displayed “Invalid ID Token”; the cause is not yet established and must be diagnosed from the MAX Auth exchange/userinfo response without logging tokens.
 - Changed the React Native entry flow so an unauthenticated user can open the chat interface and composer before signing in. Log in / Sign up actions are shown below the composer; sending messages still prompts for a MAX Account because conversation creation and the current backend APIs are authenticated.
 - Removed literal M branding from the assistant avatar and replaced the header/assistant identity with the official assets/max-ai-icon.png logo. The asset preparation script copies the official logo into mobile/assets before Metro bundles the app.
-- The native welcome screen still needs the animated orb and full visual parity with chat.max-ai.name.ng. Do not claim the webchat experience is fully replicated yet.
+- The native welcome screen must integrate the existing max-orb.webm video asset unchanged (no recreated orb, redesign, substitute animation or static mock). The repository currently contains assets/max-orb.webm at the root; verify it against the canonical max-chat asset before integration. The React Native app still needs native video playback, lifecycle/performance handling and visual parity with chat.max-ai.name.ng.
 - Inspected the current max-chat YouTube Music dynamic-island implementation. Its widget includes a Now Playing header, YouTube/Spotify provider label, close control, track title and artist, YouTube player surface, progress, transport controls and queue. The React Native app does not yet implement this native player widget; port it as a separate feature and validate real playback/queue control before marking complete.
 
 ## Current implementation status — 2026-11-22
@@ -152,7 +152,7 @@ Last updated: 2026-11-21
 ### In progress / unverified
 - Guest-first chat entry and official logo in native UI (this change; rebuild and device test required).
 - MAX Auth Android sign-in, refresh, persistence and sign-out; diagnose Invalid ID Token.
-- Animated orb-led welcome screen and complete chat.max-ai.name.ng visual parity.
+- Integrate the original max-orb.webm asset unchanged into the React Native welcome screen; verify canonical asset parity, Android playback lifecycle, reduced-motion behaviour, memory/battery impact and chat.max-ai.name.ng visual parity.
 - Native YouTube/Spotify Now Playing widget, provider label beside close button, player surface, progress, controls and queue.
 - MAX Home linking, notification delivery and real-device regression testing.
 
@@ -167,6 +167,18 @@ Last updated: 2026-11-21
 1. Merge the guest-first/logo change and run a fresh Codemagic build.
 2. Verify the app opens directly to chat with the composer and account buttons, without a mandatory login screen.
 3. Diagnose and fix Invalid ID Token; test fresh login, refresh, app restart and logout.
-4. Implement the animated orb welcome screen.
+4. Integrate the exact existing max-orb.webm asset (do not recreate or redesign the orb) into the React Native welcome screen; verify the source asset, playback lifecycle, reduced-motion/accessibility behaviour and Android performance.
 5. Port the current max-chat Now Playing widget, including the YouTube provider label beside the close button, player surface, transport controls and queue.
 6. Run TypeScript, ESLint, Jest, Gradle and physical-device smoke tests; update this plan with actual results.
+
+
+## 2026-11-22 — Full APK completion milestone agreed
+
+- User is away from home and has limited mobile data; avoid asking them to download intermediate APKs for individual feature changes. Work toward one consolidated, end-to-end tested Android APK before requesting a download.
+- The delivery target is a single standalone APK with the embedded React Native JavaScript bundle, not a Metro-dependent debug build.
+- Confirmed that the repository root already contains `assets/max-orb.webm` (existing video asset); React Native does not yet have a video playback dependency or native orb integration. Verify this asset against the canonical max-chat source before using it. The orb must be the existing video unchanged; do not recreate or redesign it.
+- `mobile/App.tsx` currently has a basic dark chat shell, guest entry, message composer, image/document attachments, conversation drawer and settings. The existing source still has visual-parity gaps, text-glyph controls, no native music player, and an auth-loading gate that needs review for guest-first startup.
+- `mobile/package.json` currently has no native video or music playback dependency. Inspect compatibility with React Native 0.88.1 before selecting a player; do not add an Expo/WebView workaround.
+- The consolidated delivery gate includes MAX Auth end-to-end, chat/webchat parity, original orb video, real YouTube/Spotify Now Playing integration, attachment/document regressions, MAX Home/notification integration where supported by live backend contracts, automated checks, standalone APK verification and release-readiness review.
+- Do not claim completion from source edits or a successful Gradle compile alone. Verify the APK bundle, installation/startup, guest flow and available device/runtime paths. Hardware/device-only checks that cannot be run remotely must be explicitly marked for the user's final on-device smoke test.
+- Build execution is through Codemagic; no intermediate APK download should be requested unless needed to diagnose a blocking failure.
