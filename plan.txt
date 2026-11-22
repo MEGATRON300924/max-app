@@ -212,3 +212,20 @@ Last updated: 2026-11-21
 - Verified the native auth service now uses issuer-based OIDC discovery, requires an access token plus ID token after authorization, stores the ID token in Android Keychain, and retains it when refresh responses omit a replacement.
 - Verified backend nonce propagation across the OAuth authorize query, signed authorization request, authorization-code database record and RS256 ID token.
 - Source-level verification only. No backend build/test, migration execution, Render deployment, Codemagic build or physical-device OAuth test has been performed in this pass.
+
+
+## 2026-11-22 — React Native welcome orb integration
+
+- Added `react-native-video@6.19.3` (v6; React Native 0.68.2+ compatibility) for native ExoPlayer-backed playback on Android.
+- Added `webm` to Metro's asset extensions and updated the native asset preparation script to copy the existing root `assets/max-orb.webm` into `mobile/assets/max-orb.webm`. The source asset is unchanged (Git object SHA `89a18e6f351c9808cf6ea15f827c26901b1e5124`, 949,500 bytes).
+- Added the original video to the guest welcome state only. Playback loops silently and pauses when the app leaves the foreground; if the device cannot decode the asset, the video is hidden rather than replaced with a fabricated orb.
+- Source changes committed to `main`; playback, decoder compatibility, visual appearance, memory use and lifecycle behaviour still require a fresh Android build and physical-device test.
+- User confirmed MAX Webchat sign-in is now working. This is not evidence that native Android AppAuth sign-in works; native login, ID-token validation, refresh, persistence and sign-out remain unverified.
+- The latest GitHub Actions run for commit `7460fffa770eaccedb0b40da077d56898995ffd0` failed before any job steps were provisioned (both jobs returned empty step lists and no runner/log output). This does not identify a source-code failure; GitHub Actions cannot currently provide a usable validation result. Codemagic remains the intended APK build path.
+
+### Current build gate
+
+- Do not request or start the user's consolidated APK download/build until the remaining app work and source checks are ready.
+- Before the next Codemagic run: install dependencies, run `npm run typecheck`, `npm run lint`, `npm test -- --runInBand`, run `npm run validate:oauth`, then build `assembleDebug` and verify the embedded JS bundle and original orb asset.
+- Physical-device acceptance still required: guest-first launch, orb playback and background pause/resume, fresh MAX Auth sign-in, chat send/history, image/document attachments, notifications opt-in/out, and sign-out/session restore.
+- Native Now Playing integration (YouTube/Spotify), MAX Home cross-app identity/handoff, and remaining webchat parity are still outstanding; do not mark the Android app complete until these are implemented or explicitly scoped out.
