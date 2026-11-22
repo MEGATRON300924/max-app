@@ -445,7 +445,7 @@ function AppRoot(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+        <StatusBar barStyle="light-content" />
         <View style={styles.header}>
           <Pressable accessibilityLabel="Open conversation menu" onPress={() => setDrawerOpen(true)} style={styles.headerIcon}>
             <Text style={styles.headerIconText}>☰</Text>
