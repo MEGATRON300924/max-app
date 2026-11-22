@@ -19,7 +19,7 @@ const authConfig = {
   scopes: [...AppConfig.scopes],
   usePKCE: true,
   issuer: AppConfig.authIssuer,
-  additionalParameters: {prompt: 'select_account'},
+  additionalParameters: {prompt: 'select_account' as const},
 };
 
 type Listener = (user: MaxUser | null) => void;
