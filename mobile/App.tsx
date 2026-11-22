@@ -16,6 +16,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Video from 'react-native-video';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
 import {AppConfig} from './src/config/appConfig';
@@ -73,6 +74,8 @@ function AppRoot(): React.JSX.Element {
   const [user, setUser] = useState<MaxUser | null>(maxAuth.user);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
+  const [orbAvailable, setOrbAvailable] = useState(true);
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState === 'active');
   const [screen, setScreen] = useState<'chat' | 'settings'>('chat');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -142,6 +145,7 @@ function AppRoot(): React.JSX.Element {
   useEffect(() => {
     void maxNotificationService.setAppForeground(AppState.currentState === 'active');
     const subscription = AppState.addEventListener('change', state => {
+      setAppIsActive(state === 'active');
       void maxNotificationService.setAppForeground(state === 'active');
     });
     return () => subscription.remove();
@@ -470,6 +474,19 @@ function AppRoot(): React.JSX.Element {
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
+                {!user && orbAvailable ? (
+                  <View style={styles.orbWrap}>
+                    <Video
+                      source={require('./assets/max-orb.webm')}
+                      style={styles.orbVideo}
+                      resizeMode="contain"
+                      repeat
+                      muted
+                      paused={!appIsActive}
+                      onError={() => setOrbAvailable(false)}
+                    />
+                  </View>
+                ) : null}
                 <Text style={styles.greeting}>{user ? `Hello, ${user.name.split(' ')[0]}` : 'The MAX AI Ecosystem'}</Text>
                 <Text style={styles.emptyTitle}>{user ? 'What can I help you with?' : 'MAX AI is here to help you'}</Text>
                 <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex])}>
@@ -772,6 +789,8 @@ const styles = StyleSheet.create({
   headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.8, color: COLORS.text},
   chatArea: {flex: 1},
   emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 40},
+  orbWrap: {width: 176, height: 176, marginBottom: 26, borderRadius: 88, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', elevation: 10, shadowColor: '#3B82F6', shadowOpacity: 0.24, shadowRadius: 24, shadowOffset: {width: 0, height: 0}},
+  orbVideo: {width: '100%', height: '100%'},
   greeting: {fontSize: 15, color: COLORS.accent, fontWeight: '600', marginBottom: 12},
   emptyTitle: {fontSize: 25, lineHeight: 32, fontWeight: '700', color: COLORS.text, textAlign: 'center', marginBottom: 22},
   rotatingPrompt: {flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface, borderRadius: 15, paddingVertical: 14, paddingHorizontal: 16, width: '100%'},
