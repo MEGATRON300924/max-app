@@ -75,7 +75,7 @@ function AppRoot(): React.JSX.Element {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const [orbAvailable, setOrbAvailable] = useState(true);
-  const [appIsActive, setAppIsActive] = useState(AppState.currentState === 'active');
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [screen, setScreen] = useState<'chat' | 'settings'>('chat');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
