@@ -426,18 +426,6 @@ function AppRoot(): React.JSX.Element {
     setScreen('settings');
   }, []);
 
-  if (authLoading) {
-    return (
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.centered}>
-          <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
-          <ActivityIndicator color={COLORS.accent} size="large" />
-          <Text style={styles.mutedText}>Connecting to MAX Account…</Text>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    );
-  }
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
@@ -568,8 +556,8 @@ function AppRoot(): React.JSX.Element {
               </View>
               <Text style={styles.disclaimer}>MAX can make mistakes. Check important information.</Text>
               {!user ? <View style={styles.guestActions}>
-                <Pressable style={[styles.guestButton, styles.guestButtonPrimary]} onPress={signIn}><Text style={styles.guestButtonPrimaryText}>Log in</Text></Pressable>
-                <Pressable style={styles.guestButton} onPress={signIn}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
+                <Pressable disabled={authLoading} style={[styles.guestButton, styles.guestButtonPrimary, authLoading && styles.guestButtonDisabled]} onPress={signIn}><Text style={styles.guestButtonPrimaryText}>Log in</Text></Pressable>
+                <Pressable disabled={authLoading} style={[styles.guestButton, authLoading && styles.guestButtonDisabled]} onPress={signIn}><Text style={styles.guestButtonText}>Sign up</Text></Pressable>
               </View> : null}
             </View>
           </KeyboardAvoidingView>
