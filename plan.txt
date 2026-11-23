@@ -265,3 +265,11 @@ Last updated: 2026-11-22
 - Corrected react-native-app-auth v9 refresh invocation to pass the required second argument object: refresh(authConfig, { refreshToken }).
 - Confirmed mobile/tsconfig.json includes both **/*.ts and **/*.tsx and excludes node_modules/Pods, so the Codemagic tsc --noEmit gate checks application source, declarations and TypeScript tests together.
 - No local TypeScript compiler run is available in this session. The full project typecheck remains unverified until the next Codemagic run; address any further diagnostics it reports before treating the audit as complete.
+
+
+## 2026-11-23 — ESLint follow-up
+
+- Removed the unused `currentConversation` memo from `mobile/App.tsx`.
+- Added `showToast` to the `sendMessage` callback dependency array so the callback tracks the toast handler used for sign-in errors.
+- These changes address the two ESLint diagnostics reported by Codemagic. They are committed source changes; the complete lint and build pipeline still needs a fresh Codemagic run for confirmation.
+- App.tsx commit: `403d8f3e0bc6bc42a5fb2833febc337139fa7847`.
