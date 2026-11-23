@@ -164,10 +164,6 @@ function AppRoot(): React.JSX.Element {
     }
   }, [messages]);
 
-  const currentConversation = useMemo(
-    () => conversations.find(item => item.id === conversationId) ?? null,
-    [conversations, conversationId],
-  );
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -335,7 +331,7 @@ function AppRoot(): React.JSX.Element {
       setUploadingDocuments(false);
       setActivity(null);
     }
-  }, [conversationId, draft, pickedImages, pickedDocuments, refreshConversations, sending, user]);
+  }, [conversationId, draft, pickedImages, pickedDocuments, refreshConversations, sending, showToast, user]);
 
   const addImages = useCallback(async () => {
     if (sending || uploadingImages) return;
