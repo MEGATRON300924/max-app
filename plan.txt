@@ -273,3 +273,11 @@ Last updated: 2026-11-22
 - Added `showToast` to the `sendMessage` callback dependency array so the callback tracks the toast handler used for sign-in errors.
 - These changes address the two ESLint diagnostics reported by Codemagic. They are committed source changes; the complete lint and build pipeline still needs a fresh Codemagic run for confirmation.
 - App.tsx commit: `403d8f3e0bc6bc42a5fb2833febc337139fa7847`.
+
+
+## 2026-11-26 — Jest preset resolution fix
+
+- Codemagic stopped at the Jest gate because the configuration used the legacy `react-native` preset name, which did not resolve the expected preset file with the installed React Native 0.88.1 setup.
+- Updated `mobile/jest.config.js` to explicitly use the installed `@react-native/jest-preset` package.
+- This is a configuration fix, not a test pass. The Jest run must be repeated in Codemagic; any test-level failures after preset resolution should be reviewed separately.
+- Jest config commit: `af9760d7731b43726bcf632d80986037f618e4f6`.
