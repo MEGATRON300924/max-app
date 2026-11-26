@@ -281,3 +281,17 @@ Last updated: 2026-11-22
 - Updated `mobile/jest.config.js` to explicitly use the installed `@react-native/jest-preset` package.
 - This is a configuration fix, not a test pass. The Jest run must be repeated in Codemagic; any test-level failures after preset resolution should be reviewed separately.
 - Jest config commit: `af9760d7731b43726bcf632d80986037f618e4f6`.
+
+
+## 2026-11-26 — Android chat experience parity pass
+
+- Removed the two extra welcome action cards. The Android welcome area now uses the rotating prompt style and prompt labels from the current MAX webchat.
+- Made the welcome orb render for both signed-in and guest users, rather than guests only. The existing bundled WebM source and playback lifecycle behavior are retained.
+- Added MAX logo + wordmark to the chat header and conversation drawer.
+- Hid the chat header while the Settings screen is open.
+- Expanded Settings into clearly grouped Account, Preferences, Data & Privacy, and More sections. Features not wired to native/backend settings are explicitly marked as coming soon or unavailable rather than presented as working controls.
+- Changed the chat keyboard avoidance to resize on Android and extended the safe-area handling to the bottom edge to keep the composer above the Galaxy Note 8 navigation area.
+- Added native clipboard support, a copy-message action for assistant replies, and language-labelled fenced-code blocks with copy buttons. Code blocks longer than ten lines collapse by default and can be expanded inline.
+- Added `@react-native-clipboard/clipboard` to mobile dependencies; Codemagic must install dependencies and run typecheck, lint, tests, and Android build to validate native autolinking and UI behavior.
+- App UI commit: `cfbd1265be2ccbf8e4fc53e6b885e4deab9abf3e`; package dependency commit: `3a107d9677267194abf27af63e4ad7489390c84d`.
+- Device verification is still pending. In particular, test orb playback, keyboard/composer positioning, clipboard actions, and code-card sizing on the Galaxy Note 8.
