@@ -27,7 +27,8 @@
     "react-native-keychain": "11.0.0",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-svg": "15.14.0",
-    "react-native-video": "6.19.3"
+    "react-native-video": "6.19.3",
+    "@react-native-clipboard/clipboard": "^1.16.3"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
