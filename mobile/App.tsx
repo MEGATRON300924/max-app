@@ -9,6 +9,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Switch,
@@ -17,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import Video from 'react-native-video';
+import Clipboard from '@react-native-clipboard/clipboard';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
 import {AppConfig} from './src/config/appConfig';
@@ -39,10 +41,12 @@ const COLORS = {
 };
 
 const PROMPTS = [
-  'Help me understand something new',
-  'Build a plan for my next project',
-  'What can you help me get done today?',
-  'Help me write or improve something',
+  {label: 'surf the web', prompt: 'Search the web and help me find useful, up-to-date information about '},
+  {label: 'manage your smart home', prompt: 'Help me manage my smart home. '},
+  {label: 'code', prompt: 'Help me write, understand, or debug code. '},
+  {label: 'learn something new', prompt: 'Teach me something new in a clear, step-by-step way. '},
+  {label: 'bring your ideas to life', prompt: 'Help me turn an idea into a practical plan. '},
+  {label: 'Play a song', prompt: 'Play a song '},
 ];
 
 function makeId(): string {
@@ -440,19 +444,20 @@ function AppRoot(): React.JSX.Element {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={styles.app} edges={['top', 'left', 'right', 'bottom']}>
         <StatusBar barStyle="light-content" />
-        <View style={styles.header}>
+        {screen === 'chat' ? <View style={styles.header}>
           <Pressable accessibilityLabel="Open conversation menu" onPress={() => setDrawerOpen(true)} style={styles.headerIcon}>
             <Text style={styles.headerIconText}>☰</Text>
           </Pressable>
-          <Pressable style={styles.headerBrand} onPress={() => setScreen('chat')}>
-            <Image source={require("./assets/max-ai-icon.png")} style={styles.headerLogo} resizeMode="contain" />
-          </Pressable>
+          <View style={styles.headerBrand}>
+            <Image source={require('./assets/max-ai-icon.png')} style={styles.headerLogo} resizeMode="contain" />
+            <Text style={styles.headerBrandText}>MAX AI</Text>
+          </View>
           <Pressable accessibilityLabel="Start a new chat" onPress={startNewChat} style={styles.headerIcon}>
             <Text style={styles.headerIconText}>＋</Text>
           </Pressable>
-        </View>
+        </View> : null}
 
         {screen === 'settings' ? (
           user ? (
@@ -474,11 +479,11 @@ function AppRoot(): React.JSX.Element {
         ) : (
           <KeyboardAvoidingView
             style={styles.chatArea}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
-                {!user && orbAvailable ? (
+                {orbAvailable ? (
                   <View style={styles.orbWrap}>
                     <Video
                       source={require('./assets/max-orb.webm')}
@@ -493,14 +498,10 @@ function AppRoot(): React.JSX.Element {
                 ) : null}
                 <Text style={styles.greeting}>{user ? `Hello, ${user.name.split(' ')[0]}` : 'The MAX AI Ecosystem'}</Text>
                 <Text style={styles.emptyTitle}>{user ? 'What can I help you with?' : 'MAX AI is here to help you'}</Text>
-                <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex])}>
-                  <Text style={styles.promptText}>{PROMPTS[promptIndex]}</Text>
+                <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex].prompt)}>
+                  <Text style={styles.promptText}>{PROMPTS[promptIndex].label}</Text>
                   <Text style={styles.promptArrow}>↗</Text>
                 </Pressable>
-                <View style={styles.suggestionRow}>
-                  <Suggestion label="Explain a topic" onPress={() => sendMessage('Explain a topic to me in a clear, practical way.')} />
-                  <Suggestion label="Write something" onPress={() => sendMessage('Help me write something.')} />
-                </View>
               </View>
             ) : (
               <FlatList
@@ -509,7 +510,7 @@ function AppRoot(): React.JSX.Element {
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
-                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} />}
+                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} onCopy={() => { Clipboard.setString(item.content); showToast('Message copied.'); }} />}
                 ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : undefined}
                 ListFooterComponent={
                   sending ? (
@@ -673,21 +674,40 @@ function AppRoot(): React.JSX.Element {
   );
 }
 
-function Suggestion({label, onPress}: {label: string; onPress: () => void}): React.JSX.Element {
-  return (
-    <Pressable style={styles.suggestion} onPress={onPress}>
-      <Text style={styles.suggestionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void}): React.JSX.Element {
+function MessageBubble({message, onPreview, onOpenFile, onCopy}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void; onCopy: () => void}): React.JSX.Element {
   const isUser = message.role === 'user';
+  const [expandedCode, setExpandedCode] = useState<number[]>([]);
+  const parts: Array<{type: 'text' | 'code'; value: string; language?: string}> = [];
+  const codePattern = /```([a-zA-Z0-9_+.-]*)\n([\s\S]*?)```/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = codePattern.exec(message.content)) !== null) {
+    if (match.index > last) parts.push({type: 'text', value: message.content.slice(last, match.index)});
+    parts.push({type: 'code', value: match[2], language: match[1] || 'code'});
+    last = match.index + match[0].length;
+  }
+  if (last < message.content.length) parts.push({type: 'text', value: message.content.slice(last)});
+  const toggleCode = (index: number) => setExpandedCode(current => current.includes(index) ? current.filter(item => item !== index) : [...current, index]);
+  const copyText = (value: string) => { Clipboard.setString(value); };
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
       {!isUser ? <Image source={require("./assets/max-ai-icon.png")} style={styles.assistantAvatar} resizeMode="cover" /> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-        {message.content ? <Text selectable style={styles.messageText}>{message.content}</Text> : null}
+        {parts.map((part, index) => part.type === 'code' ? (
+          <View key={index} style={styles.codeCard}>
+            <View style={styles.codeHeader}>
+              <Text style={styles.codeLanguage}>{part.language}</Text>
+              <Pressable onPress={() => { copyText(part.value); }} style={styles.codeCopyButton}><Text style={styles.codeCopyText}>Copy</Text></Pressable>
+            </View>
+            {part.value.split('\n').length > 10 && !expandedCode.includes(index) ? (
+              <Pressable onPress={() => toggleCode(index)} style={styles.codeCollapsed}><Text style={styles.codePreview} numberOfLines={3}>{part.value}</Text><Text style={styles.codeExpand}>Show code · {part.value.split('\n').length} lines</Text></Pressable>
+            ) : (
+              <Text selectable style={styles.codeText}>{part.value}</Text>
+            )}
+            {part.value.split('\n').length > 10 && expandedCode.includes(index) ? <Pressable onPress={() => toggleCode(index)}><Text style={styles.codeExpand}>Collapse code</Text></Pressable> : null}
+          </View>
+        ) : part.value ? <Text selectable style={styles.messageText}>{part.value}</Text> : null)}
+        {!isUser && message.content ? <Pressable onPress={onCopy} style={styles.messageCopy}><Text style={styles.messageCopyText}>Copy message</Text></Pressable> : null}
         {message.files?.length ? (
           <View style={styles.messageFiles}>
             {message.files.map(file => (
@@ -763,46 +783,34 @@ function SettingsScreen({
   onSignOut: () => void;
 }): React.JSX.Element {
   return (
-    <View style={styles.settingsScreen}>
+    <ScrollView style={styles.settingsScreen} contentContainerStyle={styles.settingsContent}>
       <View style={styles.settingsHeading}>
         <Pressable onPress={onBack}><Text style={styles.backText}>‹  Back</Text></Pressable>
         <Text style={styles.settingsTitle}>Settings</Text>
       </View>
       <View style={styles.profileCard}>
-        {user.picture ? (
-          <Image source={{uri: user.picture}} style={styles.profileAvatar} />
-        ) : (
-          <View style={styles.profileAvatarFallback}><Text style={styles.profileAvatarText}>{initials(user.name)}</Text></View>
-        )}
+        {user.picture ? <Image source={{uri: user.picture}} style={styles.profileAvatar} /> : <View style={styles.profileAvatarFallback}><Text style={styles.profileAvatarText}>{initials(user.name)}</Text></View>}
         <Text style={styles.profileName}>{user.name}</Text>
         <Text style={styles.accountEmail}>{user.email}</Text>
       </View>
+      <Text style={styles.sectionLabel}>ACCOUNT</Text>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>MAX Account</Text><Text style={styles.settingValue}>Manage your signed-in identity and account details.</Text></View><Text style={styles.settingChevron}>›</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Subscription</Text><Text style={styles.settingValue}>Plan and billing controls will appear here when enabled for mobile.</Text></View><Text style={styles.settingStatus}>Coming soon</Text></View>
       <Text style={styles.sectionLabel}>PREFERENCES</Text>
-      <View style={styles.settingRow}>
-        <View style={styles.settingCopy}>
-          <Text style={styles.settingName}>Background notifications</Text>
-          <Text style={styles.settingValue}>MAX-owned connection. Keeps an ongoing Android notification visible and may use additional battery.</Text>
-        </View>
-        <Switch
-          value={notificationsEnabled}
-          onValueChange={onToggleNotifications}
-          disabled={notificationsBusy}
-          trackColor={{false: COLORS.border, true: '#315E91'}}
-          thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'}
-        />
-      </View>
-      <View style={styles.settingRow}>
-        <Text style={styles.settingName}>Voice</Text>
-        <Text style={styles.settingValue}>ElevenLabs integration pending</Text>
-      </View>
-      <View style={styles.settingRow}>
-        <Text style={styles.settingName}>Connected apps</Text>
-        <Text style={styles.settingValue}>MAX Auth permission required</Text>
-      </View>
-      <Pressable style={styles.signOutButton} onPress={onSignOut}>
-        <Text style={styles.signOutText}>Sign out</Text>
-      </Pressable>
-    </View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Background notifications</Text><Text style={styles.settingValue}>Keep MAX notifications active while the app is in the background.</Text></View><Switch value={notificationsEnabled} onValueChange={onToggleNotifications} disabled={notificationsBusy} trackColor={{false: COLORS.border, true: '#315E91'}} thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'} /></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Personalization</Text><Text style={styles.settingValue}>Personal response preferences are not yet configurable in this Android build.</Text></View><Text style={styles.settingStatus}>Coming soon</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Appearance</Text><Text style={styles.settingValue}>MAX currently follows its dark mobile appearance.</Text></View><Text style={styles.settingStatus}>Dark</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Voice</Text><Text style={styles.settingValue}>Voice conversation settings will be available when native voice is connected.</Text></View><Text style={styles.settingStatus}>Coming soon</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Connected apps</Text><Text style={styles.settingValue}>Manage services linked to your MAX Account.</Text></View><Text style={styles.settingStatus}>Unavailable</Text></View>
+      <Text style={styles.sectionLabel}>DATA & PRIVACY</Text>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Memory</Text><Text style={styles.settingValue}>Memory controls are not yet available in this mobile settings screen.</Text></View><Text style={styles.settingStatus}>Coming soon</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Conversations</Text><Text style={styles.settingValue}>Your conversations are available from the chat sidebar.</Text></View><Text style={styles.settingChevron}>›</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Privacy & security</Text><Text style={styles.settingValue}>Account security is managed by MAX Auth.</Text></View><Text style={styles.settingChevron}>›</Text></View>
+      <Text style={styles.sectionLabel}>MORE</Text>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Devices</Text><Text style={styles.settingValue}>Device management is not yet available in this build.</Text></View><Text style={styles.settingStatus}>Coming soon</Text></View>
+      <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingName}>Help & support</Text><Text style={styles.settingValue}>Get help with MAX AI and the mobile app.</Text></View><Text style={styles.settingChevron}>›</Text></View>
+      <Pressable style={styles.signOutButton} onPress={onSignOut}><Text style={styles.signOutText}>Sign out</Text></Pressable>
+    </ScrollView>
   );
 }
 
@@ -815,6 +823,7 @@ const styles = StyleSheet.create({
   centered: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', gap: 16},
   welcome: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32},
   headerLogo: {width: 30, height: 30},
+  headerBrandText: {fontSize: 16, color: COLORS.text, fontWeight: '700', letterSpacing: 0.15},
   guestActions: {flexDirection: 'row', gap: 10, paddingHorizontal: 8, paddingBottom: 8},
   guestButton: {flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center'},
   guestButtonPrimary: {backgroundColor: '#2563EB'},
@@ -830,7 +839,7 @@ const styles = StyleSheet.create({
   header: {height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border},
   headerIcon: {width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center'},
   headerIconText: {fontSize: 22, color: COLORS.text},
-  headerBrand: {flex: 1, alignItems: 'center'},
+  headerBrand: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8},
   headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.8, color: COLORS.text},
   chatArea: {flex: 1},
   emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 40},
@@ -841,9 +850,6 @@ const styles = StyleSheet.create({
   rotatingPrompt: {flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface, borderRadius: 15, paddingVertical: 14, paddingHorizontal: 16, width: '100%'},
   promptText: {fontSize: 14, color: COLORS.text, flex: 1},
   promptArrow: {fontSize: 18, color: COLORS.accent},
-  suggestionRow: {flexDirection: 'row', gap: 8, marginTop: 12, width: '100%'},
-  suggestion: {flex: 1, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 11, paddingHorizontal: 8, alignItems: 'center'},
-  suggestionText: {fontSize: 12, color: COLORS.muted, textAlign: 'center'},
   messageList: {paddingHorizontal: 14, paddingTop: 18, paddingBottom: 24, gap: 18},
   messageRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 9, maxWidth: '100%'},
   userMessageRow: {justifyContent: 'flex-end'},
@@ -852,6 +858,17 @@ const styles = StyleSheet.create({
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
   assistantBubble: {backgroundColor: COLORS.surface, borderTopLeftRadius: 5},
   messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
+  messageCopy: {alignSelf: 'flex-start', marginTop: 10, paddingVertical: 5, paddingHorizontal: 2},
+  messageCopyText: {fontSize: 12, color: COLORS.muted},
+  codeCard: {marginVertical: 7, borderRadius: 11, borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#080B10', overflow: 'hidden', minWidth: 210},
+  codeHeader: {minHeight: 38, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#171C24', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border},
+  codeLanguage: {fontSize: 11, color: COLORS.muted, textTransform: 'uppercase', fontWeight: '700'},
+  codeCopyButton: {paddingVertical: 6, paddingHorizontal: 10, borderRadius: 7, backgroundColor: '#293443'},
+  codeCopyText: {fontSize: 11, color: COLORS.text, fontWeight: '600'},
+  codeText: {fontSize: 12, lineHeight: 18, color: '#D9E5F5', padding: 11, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace'},
+  codeCollapsed: {padding: 10},
+  codePreview: {fontSize: 11, lineHeight: 16, color: '#AEBBCB', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace'},
+  codeExpand: {fontSize: 11, color: COLORS.accent, marginTop: 8, fontWeight: '600'},
   activityRow: {flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 36, paddingTop: 4},
   activityCopy: {flex: 1, gap: 5},
   activityText: {fontSize: 12, color: COLORS.muted},
@@ -918,7 +935,8 @@ const styles = StyleSheet.create({
   chevron: {fontSize: 23, color: COLORS.muted},
   settingsButton: {paddingVertical: 12, paddingHorizontal: 10},
   settingsButtonText: {fontSize: 13, color: COLORS.muted},
-  settingsScreen: {flex: 1, padding: 18},
+  settingsScreen: {flex: 1, paddingHorizontal: 18},
+  settingsContent: {paddingTop: 18, paddingBottom: 34},
   settingsHeading: {flexDirection: 'row', alignItems: 'center', gap: 18, marginBottom: 24},
   backText: {fontSize: 14, color: COLORS.accent},
   settingsTitle: {fontSize: 20, color: COLORS.text, fontWeight: '700'},
@@ -930,7 +948,9 @@ const styles = StyleSheet.create({
   settingRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border, gap: 12},
   settingCopy: {flex: 1, gap: 5},
   settingName: {fontSize: 14, color: COLORS.text, fontWeight: '600'},
-  settingValue: {fontSize: 12, color: COLORS.muted},
+  settingValue: {fontSize: 12, color: COLORS.muted, lineHeight: 17},
+  settingChevron: {fontSize: 22, color: COLORS.muted},
+  settingStatus: {fontSize: 10, color: COLORS.muted, fontWeight: '600'},
   signOutButton: {marginTop: 28, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#693D43', alignItems: 'center'},
   signOutText: {color: COLORS.danger, fontSize: 14, fontWeight: '600'},
 });
