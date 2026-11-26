@@ -617,7 +617,7 @@ function AppRoot(): React.JSX.Element {
           <View style={styles.modalBackdrop}>
             <View style={styles.drawer}>
               <View style={styles.drawerHeader}>
-                <Text style={styles.drawerTitle}>MAX AI</Text>
+                <View style={styles.drawerBrand}><Image source={require("./assets/max-ai-icon.png")} style={styles.drawerLogo} resizeMode="contain" /><Text style={styles.drawerTitle}>MAX AI</Text></View>
                 <Pressable onPress={() => setDrawerOpen(false)}><Text style={styles.closeText}>×</Text></Pressable>
               </View>
               <Pressable style={styles.newChatButton} onPress={startNewChat}>
@@ -915,6 +915,8 @@ const styles = StyleSheet.create({
   modalDismiss: {flex: 1},
   drawer: {width: '84%', maxWidth: 360, backgroundColor: COLORS.surface, paddingTop: Platform.OS === 'android' ? 34 : 54, paddingHorizontal: 15, paddingBottom: 16},
   drawerHeader: {height: 42, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12},
+  drawerBrand: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  drawerLogo: {width: 25, height: 25},
   drawerTitle: {fontSize: 16, fontWeight: '800', color: COLORS.text},
   closeText: {fontSize: 28, color: COLORS.muted, paddingHorizontal: 8},
   newChatButton: {borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 13, marginBottom: 22},
