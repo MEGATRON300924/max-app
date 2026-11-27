@@ -592,7 +592,7 @@ function AppRoot(): React.JSX.Element {
                         ) : null}
                       </View>
                     </View>
-                  ) : null
+                  ) : undefined
                 }
               />
             )}
