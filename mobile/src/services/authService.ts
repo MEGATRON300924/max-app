@@ -13,6 +13,7 @@ const KEYCHAIN_SERVICE = 'com.maxai.ttfl.auth-session';
 const CLOCK_SKEW_MS = 60_000;
 
 const authConfig = {
+  issuer: AppConfig.authBase,
   clientId: AppConfig.clientId,
   redirectUrl: AppConfig.redirectUrl,
   scopes: [...AppConfig.scopes],
