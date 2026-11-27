@@ -203,3 +203,12 @@ Last updated: 2026-11-20
 - Set `debuggableVariants = []` in `mobile/android/app/build.gradle` so the debug variant is bundled by the React Native Gradle Plugin and can run without a developer machine or Metro connection.
 - Official React Native Gradle Plugin documentation confirms debuggable variants do not ship a JS bundle and require Metro; non-debuggable variants receive the bundle. Source: https://reactnative.dev/docs/react-native-gradle-plugin
 - A new Codemagic build and installation test are still required to confirm the APK contains `assets/index.android.bundle` and launches offline. No successful build is claimed.
+
+
+## 2026-11-27 — First installed-build UI corrections
+- Confirmed Codemagic's active workflow builds the React Native project under `mobile/`; the Flutter `lib/` tree is not packaged by this workflow.
+- Reduced the welcome ecosystem wordmark from 21px to 18px, main greeting from 32px to 27px, rotating prompt from 22px to 18px, and orb display size/spacing slightly.
+- Added an explicit video playback error fallback to the existing MAX poster image for both the header and welcome orb, so unsupported Android WebM playback does not leave the orb area blank.
+- Replaced the hard-coded letter M in the sign-in and assistant avatar with the existing MAX brand image.
+- Replaced the Android launcher letter-M vector with the MAX brand image decoded from the existing checked-in base64 asset during the native asset preparation step.
+- Android device rendering and a new Codemagic build still need verification. Markdown/code-card and interactive quiz rendering are the next chat-renderer work; current messages are plain text and do not yet support those interactions.
