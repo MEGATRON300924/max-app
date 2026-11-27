@@ -3,6 +3,9 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 react {
+    // This Codemagic workflow distributes a standalone debug APK. The default
+    // debug variant skips JS bundling and expects Metro, so bundle it into the APK.
+    debuggableVariants = []
     autolinkLibrariesWithApp()
 }
 
