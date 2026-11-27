@@ -100,3 +100,13 @@ Last updated: 2026-11-20
 
 - Opened draft review PRs: Android app #4 (https://github.com/MEGATRON300924/max-app/pull/4) and backend #45 (https://github.com/MEGATRON300924/max-backend/pull/45). Both target `main`; neither has been merged or deployed.
 - Updated Android CI pull-request trigger to run against `main`. The latest CI result could not be retrieved from GitHub during this pass, so TypeScript, ESLint, Jest, OAuth validation and APK build remain unverified.
+
+
+## 2026-11-27 — MAX Webchat new-chat screen parity (in progress)
+- Confirmed the active Android target is `MEGATRON300924/max-app`, branch `feat/max-ai-react-native`; Gemini's `max-app-gemini` repository is not used.
+- Inspected production MAX Chat source in `MEGATRON300924/max-chat`: `max.html`, `css/chat.css`, and `js/chat.js`.
+- Ported the exact welcome heading, ecosystem wordmark text, rotating prompt labels and original prompt intents into the React Native new-chat screen.
+- Reworked the centered MAX AI header, welcome composition and rounded dark composer toward the supplied desktop reference.
+- Added React Native video playback dependency and uses the production `https://chat.max-ai.name.ng/max-orb.webm` asset for the header and welcome orb. Runtime playback and dependency installation are not yet verified.
+- Preserved MAX Auth, MAX Backend conversation streaming, notification lifecycle, attachments, conversation history and account settings implementation. No authentication or native service code was removed.
+- Validation pending: dependency install, TypeScript, ESLint, Jest, Android debug build, and physical-device visual comparison. Do not claim pixel-identical until verified.
