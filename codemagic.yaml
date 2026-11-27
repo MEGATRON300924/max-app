@@ -1,0 +1,83 @@
+workflows:
+  max-ai-android:
+    name: MAX AI Android (React Native)
+    max_build_duration: 120
+    instance_type: linux_x2
+
+    environment:
+      node: 22.13.0
+      java: 17
+
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: feat/max-ai-react-native
+          include: true
+          source: true
+
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+
+    scripts:
+      - name: Install JavaScript dependencies
+        script: |
+          cd mobile
+          npm install --no-audit --no-fund
+
+      - name: TypeScript validation
+        script: |
+          cd mobile
+          npm run typecheck
+
+      - name: ESLint
+        script: |
+          cd mobile
+          npm run lint
+
+      - name: Jest tests
+        script: |
+          cd mobile
+          npm test -- --runInBand
+
+      - name: Prepare native assets and Gradle wrapper
+        script: |
+          cd mobile
+          node tool/prepare-native-assets.mjs
+          chmod +x android/gradlew
+
+      - name: Install required Android SDK packages
+        script: |
+          set -e
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          elif [ -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          else
+            echo "Android sdkmanager was not found on this Codemagic image."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+
+      - name: Build MAX AI debug APK
+        script: |
+          cd mobile/android
+          ./gradlew --no-daemon --stacktrace app:assembleDebug
+
+    artifacts:
+      - mobile/android/app/build/outputs/apk/debug/*.apk
+      - mobile/android/app/build/outputs/mapping/release/mapping.txt
+
+    publishing:
+      email:
+        recipients: []
+        notify:
+          success: false
+          failure: false
