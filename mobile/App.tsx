@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import Video from 'react-native-video';
+import Markdown from 'react-native-markdown-display';
+import Clipboard from '@react-native-clipboard/clipboard';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {
   ActivityIndicator,
@@ -570,7 +572,7 @@ function AppRoot(): React.JSX.Element {
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
-                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} />}
+                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} onSelectOption={option => { void sendMessage(option); }} />}
                 ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : undefined}
                 ListFooterComponent={
                   sending ? (
@@ -749,13 +751,54 @@ function AppRoot(): React.JSX.Element {
 }
 
 
-function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void}): React.JSX.Element {
+function parseMultipleChoice(content: string): {prompt: string; options: Array<{label: string; text: string}>} | null {
+  const lines = content.split(/\r?\n/);
+  const first = lines.findIndex(line => /^\s*[A-D][).:]\s+.+/.test(line));
+  if (first < 1) return null;
+  const options: Array<{label: string; text: string}> = [];
+  for (const line of lines.slice(first)) {
+    const match = line.match(/^\s*([A-D])[).:]\s+(.+)$/);
+    if (!match) break;
+    options.push({label: match[1].toUpperCase(), text: match[2].trim()});
+  }
+  if (options.length < 2) return null;
+  return {prompt: lines.slice(0, first).join('\n').trim(), options};
+}
+
+function renderAssistantContent(content: string): React.ReactNode {
+  const parts = content.split(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g);
+  return parts.map((part, index) => {
+    if (index % 3 === 1) return null;
+    if (index % 3 === 2) {
+      const code = part;
+      const language = parts[index - 1] || 'code';
+      return (
+        <View key={`code-${index}`} style={styles.codeCard}>
+          <View style={styles.codeCardHeader}>
+            <Text style={styles.codeLanguage}>{language.toUpperCase()}</Text>
+            <Pressable onPress={() => Clipboard.setString(code)} style={styles.codeCopyButton}>
+              <Text style={styles.codeCopyText}>Copy code</Text>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <Text selectable style={styles.codeText}>{code.replace(/\n$/, '')}</Text>
+          </ScrollView>
+        </View>
+      );
+    }
+    if (!part.trim()) return null;
+    return <Markdown key={`md-${index}`} style={markdownStyles}>{part}</Markdown>;
+  });
+}
+
+function MessageBubble({message, onPreview, onOpenFile, onSelectOption}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void; onSelectOption: (option: string) => void}): React.JSX.Element {
+
   const isUser = message.role === 'user';
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
       {!isUser ? <View style={styles.assistantAvatar}><Image source={require('./assets/maxai-dark.png')} style={styles.assistantAvatarImage} resizeMode="contain" /></View> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-        {message.content ? <Text selectable style={styles.messageText}>{message.content}</Text> : null}
+        {message.content ? (isUser ? <Text selectable style={styles.messageText}>{message.content}</Text> : quiz ? (\n          <View style={styles.quizInlineCard}>\n            <Markdown style={markdownStyles}>{quiz.prompt}</Markdown>\n            {quiz.options.map(option => (\n              <Pressable key={option.label} disabled={Boolean(selectedOption)} onPress={() => { setSelectedOption(option.label); onSelectOption(`${option.label}. ${option.text}`); }} style={[styles.quizOption, selectedOption === option.label && styles.quizOptionSelected]}>\n                <Text style={styles.quizOptionLabel}>{option.label}</Text>\n                <Text style={styles.quizOptionText}>{option.text}</Text>\n              </Pressable>\n            ))}\n          </View>\n        ) : renderAssistantContent(message.content)) : null}
         {message.files?.length ? (
           <View style={styles.messageFiles}>
             {message.files.map(file => (
@@ -848,6 +891,21 @@ export default function App(): React.JSX.Element {
   return <AppRoot />;
 }
 
+const markdownStyles = {
+  body: {color: COLORS.text, fontSize: 15, lineHeight: 23},
+  heading1: {color: COLORS.text, fontSize: 22, fontWeight: '700' as const, marginTop: 12, marginBottom: 7},
+  heading2: {color: COLORS.text, fontSize: 19, fontWeight: '700' as const, marginTop: 10, marginBottom: 6},
+  heading3: {color: COLORS.text, fontSize: 16, fontWeight: '700' as const, marginTop: 8, marginBottom: 5},
+  strong: {fontWeight: '700' as const, color: '#FFFFFF'},
+  em: {fontStyle: 'italic' as const},
+  bullet_list: {marginVertical: 5},
+  ordered_list: {marginVertical: 5},
+  list_item: {marginVertical: 2},
+  blockquote: {borderLeftColor: COLORS.accent, backgroundColor: '#171A20', paddingHorizontal: 10},
+  code_inline: {color: '#B9D4FF', backgroundColor: '#202630', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace'},
+  link: {color: '#93BFFF'},
+};
+
 const styles = StyleSheet.create({
   app: {flex: 1, backgroundColor: COLORS.background},
   centered: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', gap: 16},
@@ -900,7 +958,7 @@ const styles = StyleSheet.create({
   messageBubble: {maxWidth: '86%', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 16},
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
   assistantBubble: {backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, borderTopLeftRadius: 0},
-  messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
+  messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},\n  codeCard: {marginTop: 10, marginBottom: 6, borderWidth: 1, borderColor: '#30343D', borderRadius: 12, backgroundColor: '#111318', overflow: 'hidden'},\n  codeCardHeader: {height: 38, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#1B1E25', borderBottomWidth: 1, borderBottomColor: '#30343D'},\n  codeLanguage: {fontSize: 10, letterSpacing: 1, color: COLORS.muted, fontWeight: '700'},\n  codeCopyButton: {paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, backgroundColor: '#292F3A'},\n  codeCopyText: {fontSize: 11, color: COLORS.text, fontWeight: '600'},\n  codeText: {padding: 13, color: '#E5E7EB', fontSize: 12, lineHeight: 19, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace'},\n  quizInlineCard: {marginVertical: 4, padding: 12, borderWidth: 1, borderColor: '#30343D', borderRadius: 14, backgroundColor: '#14161B', gap: 8},\n  quizOption: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: '#343943', borderRadius: 10, backgroundColor: '#1B1E25'},\n  quizOptionSelected: {borderColor: COLORS.accent, backgroundColor: '#1C2A3C'},\n  quizOptionLabel: {width: 24, height: 24, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', borderRadius: 12, backgroundColor: '#303744', color: '#DCE9FF', fontSize: 12, fontWeight: '700'},\n  quizOptionText: {flex: 1, color: COLORS.text, fontSize: 14, lineHeight: 20},
   activityRow: {flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 36, paddingTop: 4},
   activityCopy: {flex: 1, gap: 5},
   activityText: {fontSize: 12, color: COLORS.muted},
