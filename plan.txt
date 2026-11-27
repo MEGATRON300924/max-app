@@ -110,3 +110,15 @@ Last updated: 2026-11-20
 - Added React Native video playback dependency and uses the production `https://chat.max-ai.name.ng/max-orb.webm` asset for the header and welcome orb. Runtime playback and dependency installation are not yet verified.
 - Preserved MAX Auth, MAX Backend conversation streaming, notification lifecycle, attachments, conversation history and account settings implementation. No authentication or native service code was removed.
 - Validation pending: dependency install, TypeScript, ESLint, Jest, Android debug build, and physical-device visual comparison. Do not claim pixel-identical until verified.
+
+
+## 2026-11-27 — UI parity corrections from first Android screenshot
+- Compared user-provided Android screenshot against MAX Chat's `max.html`, `css/chat.css`, and `js/chat.js` source.
+- Replaced emoji/text substitutes with native SVG icon rendering using the already-installed `react-native-svg` dependency; prompt icons use the same meanings and paths as webchat.
+- Restored the three-part MAX brand wordmark coloring (The / M-a-x / AI Ecosystem) and inline rotating prompt with icon, underline and caret.
+- Restored header controls: conversation drawer, share action, and more-options menu; added native share-sheet integration.
+- Rebuilt composer with webchat-style folder icon, two voice affordances, send-plane icon, spacing and border treatment.
+- Added attachment action sheet with Photos and images, Files and documents, and Take a photo. Camera capture uses existing `react-native-image-picker` dependency and is routed through the existing image upload pipeline.
+- Updated orb video playback to TextureView and supplied the live webchat logo as a poster fallback; actual video codec/rendering remains to be confirmed on device. If WebM alpha is unsupported on the target Android decoder, use a compatible encoded asset or native animation rather than accepting the white-circle output.
+- Preserved MAX Auth, API, foreground notification service, conversation history, and upload pipeline.
+- Validation pending: TypeScript, lint, tests, Android build, device-side orb playback, microphone/voice service integration and visual comparison.
