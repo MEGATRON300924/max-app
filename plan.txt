@@ -141,3 +141,13 @@ Last updated: 2026-11-20
 - Codemagic rejected the initial Linux X2 machine because Linux X2 requires billing to be enabled.
 - Switched the Android workflow instance to macOS M2 (`mac_mini_m2`), which is included in the individual free plan's 500 monthly build minutes according to current Codemagic pricing documentation.
 - The Android build scripts remain configured to install/check Android SDK packages and run Gradle on the macOS runner. First run must confirm the SDK manager path and requested Android SDK/NDK package availability.
+
+
+## 2026-11-27 — Codemagic TypeScript build fixes
+- Fixed the share callback declaration order so `showToast` is initialized before it is captured.
+- Updated React Native 0.88 StatusBar usage by removing the unsupported `backgroundColor` prop.
+- Narrowed React Native Video's `viewType` to the declared literal type and changed FlatList conditional header/footer fallbacks from `null` to `undefined`.
+- Changed image-picker quality from unsupported 0.65 to supported 0.7.
+- Added the MAX Auth issuer to the AppAuth configuration while retaining the explicit MAX Auth service endpoints.
+- Narrowed the Keychain credential union before reading the stored password.
+- Codemagic typecheck, lint, Jest and APK build have not yet been rerun; no build success is claimed.
