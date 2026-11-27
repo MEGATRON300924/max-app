@@ -137,7 +137,7 @@ class MaxAuthService {
     if (!refreshToken) return false;
 
     try {
-      const result = await refresh(authConfig, refreshToken);
+      const result = await refresh(authConfig, {refreshToken});
       if (!result.accessToken) return false;
 
       this.session = {
