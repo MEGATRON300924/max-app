@@ -14,6 +14,7 @@ import {
   Pressable,
   StatusBar,
   Share,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -794,11 +795,34 @@ function renderAssistantContent(content: string): React.ReactNode {
 function MessageBubble({message, onPreview, onOpenFile, onSelectOption}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void; onSelectOption: (option: string) => void}): React.JSX.Element {
 
   const isUser = message.role === 'user';
+  const quiz = !isUser ? parseMultipleChoice(message.content) : null;
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
       {!isUser ? <View style={styles.assistantAvatar}><Image source={require('./assets/maxai-dark.png')} style={styles.assistantAvatarImage} resizeMode="contain" /></View> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-        {message.content ? (isUser ? <Text selectable style={styles.messageText}>{message.content}</Text> : quiz ? (\n          <View style={styles.quizInlineCard}>\n            <Markdown style={markdownStyles}>{quiz.prompt}</Markdown>\n            {quiz.options.map(option => (\n              <Pressable key={option.label} disabled={Boolean(selectedOption)} onPress={() => { setSelectedOption(option.label); onSelectOption(`${option.label}. ${option.text}`); }} style={[styles.quizOption, selectedOption === option.label && styles.quizOptionSelected]}>\n                <Text style={styles.quizOptionLabel}>{option.label}</Text>\n                <Text style={styles.quizOptionText}>{option.text}</Text>\n              </Pressable>\n            ))}\n          </View>\n        ) : renderAssistantContent(message.content)) : null}
+        {message.content ? (
+          isUser ? (
+            <Text selectable style={styles.messageText}>{message.content}</Text>
+          ) : quiz ? (
+            <View style={styles.quizInlineCard}>
+              <Markdown style={markdownStyles}>{quiz.prompt}</Markdown>
+              {quiz.options.map(option => (
+                <Pressable
+                  key={option.label}
+                  disabled={Boolean(selectedOption)}
+                  onPress={() => {
+                    setSelectedOption(option.label);
+                    onSelectOption(`${option.label}. ${option.text}`);
+                  }}
+                  style={[styles.quizOption, selectedOption === option.label && styles.quizOptionSelected]}>
+                  <Text style={styles.quizOptionLabel}>{option.label}</Text>
+                  <Text style={styles.quizOptionText}>{option.text}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : renderAssistantContent(message.content)
+        ) : null}
         {message.files?.length ? (
           <View style={styles.messageFiles}>
             {message.files.map(file => (
