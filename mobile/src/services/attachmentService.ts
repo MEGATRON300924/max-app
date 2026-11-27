@@ -18,7 +18,7 @@ export async function pickChatImages(): Promise<PickedImage[]> {
     mediaType: 'photo',
     selectionLimit: 3,
     includeBase64: true,
-    quality: 0.65,
+    quality: 0.7,
     maxWidth: 1440,
     maxHeight: 1440,
   });
@@ -47,7 +47,7 @@ export async function takeChatPhoto(): Promise<PickedImage[]> {
     mediaType: 'photo',
     includeBase64: true,
     saveToPhotos: false,
-    quality: 0.65,
+    quality: 0.7,
     maxWidth: 1440,
     maxHeight: 1440,
   });
