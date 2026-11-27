@@ -196,3 +196,10 @@ Last updated: 2026-11-20
 - Gradle then failed in app Kotlin compilation because MaxNotificationBridgeModule.kt imported ReactApplicationContext from com.facebook.react.ReactApplicationContext rather than com.facebook.react.bridge.ReactApplicationContext.
 - Corrected the import. The unresolved startForegroundService/startService/stopService errors were cascading from the invalid context type; the Android Context service calls remain unchanged.
 - Commit: e4b99deb9e70c89d678ed173e44ae206a70deaad. A fresh Codemagic run is required to verify Kotlin compilation and continue toward APK assembly.
+
+
+## 2026-11-27 — Standalone debug APK JavaScript bundle fix
+- Diagnosed the installed APK error `Unable to load script` / missing `index.android.bundle`: the Codemagic workflow assembles `debug`, and React Native Gradle Plugin treats `debug` as debuggable by default, so it omits the JS bundle and expects a Metro server.
+- Set `debuggableVariants = []` in `mobile/android/app/build.gradle` so the debug variant is bundled by the React Native Gradle Plugin and can run without a developer machine or Metro connection.
+- Official React Native Gradle Plugin documentation confirms debuggable variants do not ship a JS bundle and require Metro; non-debuggable variants receive the bundle. Source: https://reactnative.dev/docs/react-native-gradle-plugin
+- A new Codemagic build and installation test are still required to confirm the APK contains `assets/index.android.bundle` and launches offline. No successful build is claimed.
