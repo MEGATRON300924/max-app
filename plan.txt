@@ -128,3 +128,10 @@ Last updated: 2026-11-20
 - Investigated the report that the second Android build looked unchanged. The latest UI commit `ddb9221` contained a malformed JSX closing tag (`</Pressable>>`) in the welcome prompt. This would prevent the latest source from compiling, which means an APK that installed successfully was almost certainly built from an earlier commit/branch or a different source snapshot.
 - Corrected the malformed closing tag in `mobile/App.tsx`.
 - Next verification must identify the exact Git commit used by the Android build before judging UI changes. Build validation is still pending.
+
+
+## 2026-11-27 — Codemagic workflow
+- Added repository-root `codemagic.yaml` for the React Native app in `mobile/` on `feat/max-ai-react-native`.
+- Workflow installs Node 22.13 and Java 17, installs npm dependencies, runs TypeScript, ESLint and Jest checks, materializes native assets/Gradle wrapper from checked-in base64 sources, installs Android SDK 37/build-tools 37.0.0/NDK 27.1.12297006, and assembles a debug APK.
+- APK artifact path: `mobile/android/app/build/outputs/apk/debug/*.apk`.
+- Build has not yet been executed in Codemagic; YAML parsing, SDK package availability, and app compilation remain to be verified by the first workflow run.
