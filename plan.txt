@@ -122,3 +122,9 @@ Last updated: 2026-11-20
 - Updated orb video playback to TextureView and supplied the live webchat logo as a poster fallback; actual video codec/rendering remains to be confirmed on device. If WebM alpha is unsupported on the target Android decoder, use a compatible encoded asset or native animation rather than accepting the white-circle output.
 - Preserved MAX Auth, API, foreground notification service, conversation history, and upload pipeline.
 - Validation pending: TypeScript, lint, tests, Android build, device-side orb playback, microphone/voice service integration and visual comparison.
+
+
+## 2026-11-27 — Build-blocking JSX correction
+- Investigated the report that the second Android build looked unchanged. The latest UI commit `ddb9221` contained a malformed JSX closing tag (`</Pressable>>`) in the welcome prompt. This would prevent the latest source from compiling, which means an APK that installed successfully was almost certainly built from an earlier commit/branch or a different source snapshot.
+- Corrected the malformed closing tag in `mobile/App.tsx`.
+- Next verification must identify the exact Git commit used by the Android build before judging UI changes. Build validation is still pending.
