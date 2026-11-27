@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import Video from 'react-native-video';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {
