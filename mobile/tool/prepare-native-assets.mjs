@@ -1,4 +1,4 @@
-import {readFile, stat, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -20,6 +20,7 @@ async function decodeAsset(sourceRelativePath, outputRelativePath, minimumBytes)
   if (bytes.length < minimumBytes) {
     throw new Error(`Decoded asset is unexpectedly small: ${outputRelativePath}`);
   }
+  await mkdir(path.dirname(outputPath), {recursive: true});
   await writeFile(outputPath, bytes);
   process.stdout.write(`Prepared ${outputRelativePath} (${bytes.length} bytes)\n`);
 }
@@ -27,6 +28,7 @@ async function decodeAsset(sourceRelativePath, outputRelativePath, minimumBytes)
 const assets = [
   ['android/gradle/wrapper/gradle-wrapper.jar.base64', 'android/gradle/wrapper/gradle-wrapper.jar', 10_000],
   ['assets/maxai-dark.png.base64', 'assets/maxai-dark.png', 1_000],
+  ['assets/maxai-dark.png.base64', 'android/app/src/main/res/drawable-nodpi/max_launcher_icon.png', 1_000],
   ['assets/max_home.png.base64', 'assets/max_home.png', 1_000],
   ['assets/add-folder-svgrepo-com.svg.base64', 'assets/add-folder-svgrepo-com.svg', 100],
   ['assets/voice-svgrepo-com.svg.base64', 'assets/voice-svgrepo-com.svg', 100],
