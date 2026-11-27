@@ -563,7 +563,7 @@ function AppRoot(): React.JSX.Element {
                     <UiIcon name={PROMPTS[promptIndex].icon === 'spark' ? 'spark' : PROMPTS[promptIndex].icon === 'globe' ? 'globe' : PROMPTS[promptIndex].icon === 'home' ? 'home' : PROMPTS[promptIndex].icon === 'code' ? 'code' : PROMPTS[promptIndex].icon === 'learn' ? 'bulb' : 'music'} size={22} color="#9DBBFF" />
                     <Text style={styles.promptText}>{PROMPTS[promptIndex].label}</Text>
                     <View style={styles.promptCaret} />
-                  </Pressable>>
+                  </Pressable>
                 </View>
               </View>
             ) : (
