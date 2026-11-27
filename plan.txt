@@ -176,3 +176,9 @@ Last updated: 2026-11-20
 - Updated `mobile/jest.config.js` to use `@react-native/jest-preset` instead of `react-native`.
 - React Native 0.88.1 uses the separately published preset package; the app already declares matching `@react-native/jest-preset` 0.88.1 in devDependencies. The old preset name caused Jest's validation error before test discovery.
 - No tests were skipped and no Jest validation was disabled. The next Codemagic run must verify that Jest now loads the preset and execute the test suite.
+
+
+## 2026-11-27 — Android SDK package availability correction
+- Codemagic failed at SDK installation because the configured runner could not resolve `platforms;android-37`.
+- Downgraded compileSdk and build-tools from 37 to Android API 36 / build-tools 36.0.0, matching the already-configured targetSdk 36 and using the stable SDK package set.
+- Updated the Codemagic SDK installation step accordingly. This is a CI package availability fix; the Gradle APK build and remaining quality checks are still unverified.
