@@ -135,3 +135,9 @@ Last updated: 2026-11-20
 - Workflow installs Node 22.13 and Java 17, installs npm dependencies, runs TypeScript, ESLint and Jest checks, materializes native assets/Gradle wrapper from checked-in base64 sources, installs Android SDK 37/build-tools 37.0.0/NDK 27.1.12297006, and assembles a debug APK.
 - APK artifact path: `mobile/android/app/build/outputs/apk/debug/*.apk`.
 - Build has not yet been executed in Codemagic; YAML parsing, SDK package availability, and app compilation remain to be verified by the first workflow run.
+
+
+## 2026-11-27 — Codemagic free-plan instance correction
+- Codemagic rejected the initial Linux X2 machine because Linux X2 requires billing to be enabled.
+- Switched the Android workflow instance to macOS M2 (`mac_mini_m2`), which is included in the individual free plan's 500 monthly build minutes according to current Codemagic pricing documentation.
+- The Android build scripts remain configured to install/check Android SDK packages and run Gradle on the macOS runner. First run must confirm the SDK manager path and requested Android SDK/NDK package availability.
