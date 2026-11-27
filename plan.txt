@@ -189,3 +189,10 @@ Last updated: 2026-11-20
 - Migrated to maintained `@react-native-documents/picker` 12.1.0 and converted `documentService.ts` to its `pick` + `keepLocalCopy` API with cancellation handling.
 - Supported document MIME filters, MAX Cloud upload behavior, text extraction, 1 MB limits, and opening saved documents remain intact.
 - The next CI run must verify npm installation, TypeScript, lint, tests, and native compilation. This fix is not yet build-verified.
+
+
+## 2026-11-27 — Codemagic native notification bridge compile correction
+- The latest Android SDK installation and third-party native dependency compilation completed, including the migrated @react-native-documents/picker module.
+- Gradle then failed in app Kotlin compilation because MaxNotificationBridgeModule.kt imported ReactApplicationContext from com.facebook.react.ReactApplicationContext rather than com.facebook.react.bridge.ReactApplicationContext.
+- Corrected the import. The unresolved startForegroundService/startService/stopService errors were cascading from the invalid context type; the Android Context service calls remain unchanged.
+- Commit: e4b99deb9e70c89d678ed173e44ae206a70deaad. A fresh Codemagic run is required to verify Kotlin compilation and continue toward APK assembly.
