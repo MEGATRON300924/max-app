@@ -205,10 +205,6 @@ function AppRoot(): React.JSX.Element {
     }
   }, [messages, showToast]);
 
-  const currentConversation = useMemo(
-    () => conversations.find(item => item.id === conversationId) ?? null,
-    [conversations, conversationId],
-  );
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -751,13 +747,6 @@ function AppRoot(): React.JSX.Element {
   );
 }
 
-function Suggestion({label, onPress}: {label: string; onPress: () => void}): React.JSX.Element {
-  return (
-    <Pressable style={styles.suggestion} onPress={onPress}>
-      <Text style={styles.suggestionText}>{label}</Text>
-    </Pressable>
-  );
-}
 
 function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void}): React.JSX.Element {
   const isUser = message.role === 'user';
