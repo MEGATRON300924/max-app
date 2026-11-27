@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import Video from 'react-native-video';
 import {
   ActivityIndicator,
   AppState,
@@ -36,10 +37,12 @@ const COLORS = {
 };
 
 const PROMPTS = [
-  'Help me understand something new',
-  'Build a plan for my next project',
-  'What can you help me get done today?',
-  'Help me write or improve something',
+  {label: 'surf the web', prompt: 'Search the web and help me find useful, up-to-date information about ', icon: 'globe'},
+  {label: 'manage your smart home', prompt: 'Help me manage my smart home. ', icon: 'home'},
+  {label: 'code', prompt: 'Help me write, understand, or debug code. ', icon: 'code'},
+  {label: 'learn something new', prompt: 'Teach me something new in a clear, step-by-step way. ', icon: 'learn'},
+  {label: 'bring your ideas to life', prompt: 'Help me turn an idea into a practical plan. ', icon: 'spark'},
+  {label: 'Play a song', prompt: 'Play a song ', icon: 'music'},
 ];
 
 function makeId(): string {
@@ -462,15 +465,10 @@ function AppRoot(): React.JSX.Element {
       <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
         <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
         <View style={styles.header}>
-          <Pressable accessibilityLabel="Open conversation menu" onPress={() => setDrawerOpen(true)} style={styles.headerIcon}>
-            <Text style={styles.headerIconText}>☰</Text>
-          </Pressable>
-          <Pressable style={styles.headerBrand} onPress={() => setScreen('chat')}>
+          <View style={styles.headerBrand}>
+            <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} />
             <Text style={styles.headerTitle}>MAX AI</Text>
-          </Pressable>
-          <Pressable accessibilityLabel="Start a new chat" onPress={startNewChat} style={styles.headerIcon}>
-            <Text style={styles.headerIconText}>＋</Text>
-          </Pressable>
+          </View>
         </View>
 
         {screen === 'settings' ? (
@@ -489,15 +487,16 @@ function AppRoot(): React.JSX.Element {
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
-                <Text style={styles.greeting}>Hello, {user.name.split(' ')[0]}</Text>
-                <Text style={styles.emptyTitle}>What can I help you with?</Text>
-                <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex])}>
-                  <Text style={styles.promptText}>{PROMPTS[promptIndex]}</Text>
-                  <Text style={styles.promptArrow}>↗</Text>
-                </Pressable>
-                <View style={styles.suggestionRow}>
-                  <Suggestion label="Explain a topic" onPress={() => sendMessage('Explain a topic to me in a clear, practical way.')} />
-                  <Suggestion label="Write something" onPress={() => sendMessage('Help me write something.')} />
+                <View style={styles.welcomeIntro}>
+                  <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} />
+                  <Text style={styles.welcomeEyebrow}>
+                    <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeMax}>Max</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
+                  </Text>
+                  <Text style={styles.emptyTitle}>MAX AI is here to help you</Text>
+                  <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex].prompt)}>
+                    <Text style={styles.promptIcon}>{PROMPTS[promptIndex].icon === 'spark' ? '♨' : PROMPTS[promptIndex].icon === 'globe' ? '◎' : PROMPTS[promptIndex].icon === 'home' ? '⌂' : PROMPTS[promptIndex].icon === 'code' ? '‹ ›' : PROMPTS[promptIndex].icon === 'learn' ? '✧' : '♫'}</Text>
+                    <Text style={styles.promptText}>{PROMPTS[promptIndex].label}</Text>
+                  </Pressable>
                 </View>
               </View>
             ) : (
@@ -773,17 +772,25 @@ const styles = StyleSheet.create({
   smallMuted: {fontSize: 12, color: COLORS.muted, marginTop: 18},
   errorText: {fontSize: 13, color: COLORS.danger, textAlign: 'center', marginTop: 14},
   mutedText: {fontSize: 13, color: COLORS.muted},
-  header: {height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border},
+  header: {height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#252525'},
   headerIcon: {width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center'},
   headerIconText: {fontSize: 22, color: COLORS.text},
-  headerBrand: {flex: 1, alignItems: 'center'},
-  headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.8, color: COLORS.text},
+  headerBrand: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10},
+  headerOrb: {width: 22, height: 22},
+  headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.1, color: '#F7F7F7'},
   chatArea: {flex: 1},
-  emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 40},
+  emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 90},
+  welcomeIntro: {width: '100%', alignItems: 'center', justifyContent: 'center'},
+  welcomeOrb: {width: 184, height: 184, marginBottom: 34},
+  welcomeEyebrow: {fontSize: 21, fontWeight: '800', marginBottom: 16},
+  welcomeThe: {color: '#62C8F4'},
+  welcomeMax: {color: '#F05B9D'},
+  welcomeEcosystem: {color: '#F1F1F1'},
   greeting: {fontSize: 15, color: COLORS.accent, fontWeight: '600', marginBottom: 12},
-  emptyTitle: {fontSize: 25, lineHeight: 32, fontWeight: '700', color: COLORS.text, textAlign: 'center', marginBottom: 22},
-  rotatingPrompt: {flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface, borderRadius: 15, paddingVertical: 14, paddingHorizontal: 16, width: '100%'},
-  promptText: {fontSize: 14, color: COLORS.text, flex: 1},
+  emptyTitle: {fontSize: 32, lineHeight: 39, fontWeight: '800', letterSpacing: -1.2, color: '#F4F4FA', textAlign: 'center', marginBottom: 12},
+  rotatingPrompt: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%'},
+  promptIcon: {fontSize: 25, color: '#91A9E8', marginRight: 10},
+  promptText: {fontSize: 22, fontWeight: '800', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
   promptArrow: {fontSize: 18, color: COLORS.accent},
   suggestionRow: {flexDirection: 'row', gap: 8, marginTop: 12, width: '100%'},
   suggestion: {flex: 1, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 11, paddingHorizontal: 8, alignItems: 'center'},
@@ -803,7 +810,7 @@ const styles = StyleSheet.create({
   activityProgressTrack: {height: 3, maxWidth: 180, borderRadius: 3, backgroundColor: COLORS.border, overflow: 'hidden'},
   activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
-  composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border},
+  composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: 0},
   attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
   documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},
   pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},
@@ -831,12 +838,12 @@ const styles = StyleSheet.create({
   imagePreviewClose: {position: 'absolute', right: 18, top: 38, zIndex: 2, padding: 8},
   imagePreviewFull: {width: '100%', height: '78%'},
   imagePreviewName: {fontSize: 13, color: COLORS.text, marginTop: 12},
-  composer: {minHeight: 52, maxHeight: 140, flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, backgroundColor: COLORS.surface, padding: 7},
-  input: {flex: 1, color: COLORS.text, fontSize: 15, maxHeight: 120, paddingHorizontal: 9, paddingTop: 9, paddingBottom: 8},
-  sendButton: {width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center'},
+  composer: {minHeight: 78, maxHeight: 150, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#292929', borderRadius: 27, backgroundColor: '#0B0B0B', padding: 10},
+  input: {flex: 1, color: COLORS.text, fontSize: 16, maxHeight: 120, paddingHorizontal: 13, paddingTop: 9, paddingBottom: 8},
+  sendButton: {width: 48, height: 48, borderRadius: 17, backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center'},
   sendButtonDisabled: {opacity: 0.45},
   sendButtonText: {fontSize: 23, fontWeight: '700', color: '#08111D', lineHeight: 27},
-  disclaimer: {fontSize: 10, color: COLORS.muted, textAlign: 'center', marginTop: 7},
+  disclaimer: {fontSize: 11, color: '#8A8A8A', textAlign: 'center', marginTop: 7},
   toast: {position: 'absolute', left: 16, right: 16, bottom: 90, backgroundColor: '#242A33', padding: 12, borderRadius: 12},
   toastText: {color: COLORS.text, fontSize: 13, textAlign: 'center'},
   modalBackdrop: {flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.58)'},
