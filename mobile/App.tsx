@@ -121,6 +121,7 @@ function AppRoot(): React.JSX.Element {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notificationsBusy, setNotificationsBusy] = useState(false);
   const [promptIndex, setPromptIndex] = useState(0);
+  const [orbUnavailable, setOrbUnavailable] = useState(false);
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
@@ -496,7 +497,7 @@ function AppRoot(): React.JSX.Element {
       <SafeAreaProvider>
         <SafeAreaView style={styles.welcome}>
           <StatusBar barStyle="light-content"  />
-          <View style={styles.brandMark}><Text style={styles.brandMarkText}>M</Text></View>
+          <Image source={require('./assets/maxai-dark.png')} style={styles.brandMark} resizeMode="contain" />
           <Text style={styles.brandTitle}>MAX AI</Text>
           <Text style={styles.welcomeDescription}>
             One connected ecosystem. A more useful way to get things done.
@@ -520,7 +521,7 @@ function AppRoot(): React.JSX.Element {
             <UiIcon name="menu" size={25} color="#D7D7DC" />
           </Pressable>
           <View style={styles.headerBrand}>
-            <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
+            {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
             <Text style={styles.headerTitle}>MAX AI</Text>
           </View>
           <View style={styles.headerRight}>
@@ -550,7 +551,7 @@ function AppRoot(): React.JSX.Element {
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.welcomeIntro}>
-                  <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
+                  {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
                   <Text style={styles.welcomeEyebrow} accessibilityLabel="The Max AI Ecosystem">
                     <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
@@ -752,7 +753,7 @@ function MessageBubble({message, onPreview, onOpenFile}: {message: ChatMessage; 
   const isUser = message.role === 'user';
   return (
     <View style={[styles.messageRow, isUser && styles.userMessageRow]}>
-      {!isUser ? <View style={styles.assistantAvatar}><Text style={styles.assistantAvatarText}>M</Text></View> : null}
+      {!isUser ? <View style={styles.assistantAvatar}><Image source={require('./assets/maxai-dark.png')} style={styles.assistantAvatarImage} resizeMode="contain" /></View> : null}
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
         {message.content ? <Text selectable style={styles.messageText}>{message.content}</Text> : null}
         {message.files?.length ? (
@@ -851,7 +852,7 @@ const styles = StyleSheet.create({
   app: {flex: 1, backgroundColor: COLORS.background},
   centered: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', gap: 16},
   welcome: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32},
-  brandMark: {width: 64, height: 64, borderRadius: 20, backgroundColor: '#172B45', alignItems: 'center', justifyContent: 'center', marginBottom: 18},
+  brandMark: {width: 72, height: 72, marginBottom: 18},
   brandMarkText: {fontSize: 34, fontWeight: '800', color: COLORS.accent},
   brandTitle: {fontSize: 28, fontWeight: '800', color: COLORS.text, letterSpacing: 1},
   welcomeDescription: {fontSize: 15, lineHeight: 23, color: COLORS.muted, textAlign: 'center', marginTop: 12, marginBottom: 28, maxWidth: 300},
@@ -867,13 +868,13 @@ const styles = StyleSheet.create({
   headerIconText: {fontSize: 22, color: COLORS.text},
   headerBrand: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9},
   headerOrb: {width: 30, height: 30, backgroundColor: 'transparent'},
-  welcomeOrb: {width: 190, height: 190, marginBottom: 34, backgroundColor: 'transparent'},
+  welcomeOrb: {width: 164, height: 164, marginBottom: 24, backgroundColor: 'transparent'},
   headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.1, color: '#F7F7F7'},
   chatArea: {flex: 1},
   emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 90},
   welcomeIntro: {width: '100%', alignItems: 'center', justifyContent: 'center'},
   
-  welcomeEyebrow: {fontSize: 21, fontWeight: '800', marginBottom: 16, letterSpacing: -0.4},
+  welcomeEyebrow: {fontSize: 18, fontWeight: '800', marginBottom: 12, letterSpacing: -0.35},
   welcomeM: {color: '#60C9F4'},
   welcomeA: {color: '#F05B9D'},
   welcomeX: {color: '#F4F4F8'},
@@ -881,11 +882,11 @@ const styles = StyleSheet.create({
   welcomeMax: {color: '#F05B9D'},
   welcomeEcosystem: {color: '#F1F1F1'},
   greeting: {fontSize: 15, color: COLORS.accent, fontWeight: '600', marginBottom: 12},
-  emptyTitle: {fontSize: 32, lineHeight: 39, fontWeight: '800', letterSpacing: -1.2, color: '#F4F4FA', textAlign: 'center', marginBottom: 12},
+  emptyTitle: {fontSize: 27, lineHeight: 34, fontWeight: '800', letterSpacing: -0.9, color: '#F4F4FA', textAlign: 'center', marginBottom: 10},
   rotatingPrompt: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 6, maxWidth: '100%', gap: 9},
   promptCaret: {width: 2, height: 24, backgroundColor: '#9DBBFF', marginLeft: 1},
   
-  promptText: {fontSize: 22, fontWeight: '800', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
+  promptText: {fontSize: 18, fontWeight: '750', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
   promptArrow: {fontSize: 18, color: COLORS.accent},
   suggestionRow: {flexDirection: 'row', gap: 8, marginTop: 12, width: '100%'},
   suggestion: {flex: 1, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 11, paddingHorizontal: 8, alignItems: 'center'},
@@ -895,6 +896,7 @@ const styles = StyleSheet.create({
   userMessageRow: {justifyContent: 'flex-end'},
   assistantAvatar: {width: 28, height: 28, borderRadius: 10, backgroundColor: '#172B45', alignItems: 'center', justifyContent: 'center', marginTop: 2},
   assistantAvatarText: {fontSize: 14, fontWeight: '800', color: COLORS.accent},
+  assistantAvatarImage: {width: 25, height: 25, borderRadius: 13},
   messageBubble: {maxWidth: '86%', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 16},
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
   assistantBubble: {backgroundColor: COLORS.surface, borderTopLeftRadius: 5},
