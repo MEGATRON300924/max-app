@@ -1,4 +1,4 @@
-import {launchImageLibrary, type Asset} from 'react-native-image-picker';
+import {launchCamera, launchImageLibrary, type Asset} from 'react-native-image-picker';
 import {maxApi} from './maxApi';
 import type {ChatAttachment} from '../types/chat';
 
@@ -38,6 +38,28 @@ export async function pickChatImages(): Promise<PickedImage[]> {
       sizeBytes,
       base64: asset.base64,
     };
+  });
+}
+
+
+export async function takeChatPhoto(): Promise<PickedImage[]> {
+  const result = await launchCamera({
+    mediaType: 'photo',
+    includeBase64: true,
+    saveToPhotos: false,
+    quality: 0.65,
+    maxWidth: 1440,
+    maxHeight: 1440,
+  });
+  if (result.didCancel) return [];
+  if (result.errorCode) throw new Error(result.errorMessage || 'Could not open your camera.');
+  return (result.assets || []).map((asset: Asset) => {
+    const type = asset.type || 'image/jpeg';
+    const sizeBytes = asset.fileSize || 0;
+    if (!asset.uri || !asset.base64) throw new Error('MAX could not prepare this photo for analysis.');
+    if (!ALLOWED_TYPES.has(type)) throw new Error('MAX currently supports JPEG, PNG, WebP and GIF images.');
+    if (sizeBytes <= 0 || sizeBytes > MAX_IMAGE_BYTES) throw new Error('The photo must be smaller than 10 MB.');
+    return {uri: asset.uri, name: asset.fileName || `max-camera-${Date.now()}.jpg`, type, sizeBytes, base64: asset.base64};
   });
 }
 
