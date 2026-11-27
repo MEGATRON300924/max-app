@@ -212,3 +212,14 @@ Last updated: 2026-11-20
 - Replaced the hard-coded letter M in the sign-in and assistant avatar with the existing MAX brand image.
 - Replaced the Android launcher letter-M vector with the MAX brand image decoded from the existing checked-in base64 asset during the native asset preparation step.
 - Android device rendering and a new Codemagic build still need verification. Markdown/code-card and interactive quiz rendering are the next chat-renderer work; current messages are plain text and do not yet support those interactions.
+
+
+## 2026-11-27 — Native chat rendering and branding follow-up
+- Removed the filled assistant-message bubble so MAX replies render directly on the chat background, while user messages retain their right-aligned bubble.
+- Added the MAX logo artwork beside assistant replies instead of a letter-M avatar.
+- Added React Native Markdown rendering for headings, bold/italic text, lists, links, blockquotes and inline code.
+- Added dedicated fenced-code cards with language labels, horizontal code scrolling and a working Copy code action using the native clipboard package.
+- Added inline multiple-choice rendering for assistant messages formatted with A/B/C/D options, including “Option A: …” and “Option A button: …” labels. Tapping an option submits the selected answer as the next chat turn.
+- This is a mobile-friendly inline question interaction, not yet the full webchat Quiz Mode setup/timer/results workflow. A separate full-screen quiz experience remains a follow-up if exact Quiz Mode parity is required.
+- New native dependencies: `react-native-markdown-display` and `@react-native-clipboard/clipboard`; Codemagic must install these and rerun typecheck, lint, Jest and Gradle build.
+- New build/device verification is still required for the WebM playback fallback and launcher icon artwork.
