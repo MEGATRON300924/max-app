@@ -151,3 +151,9 @@ Last updated: 2026-11-20
 - Added the MAX Auth issuer to the AppAuth configuration while retaining the explicit MAX Auth service endpoints.
 - Narrowed the Keychain credential union before reading the stored password.
 - Codemagic typecheck, lint, Jest and APK build have not yet been rerun; no build success is claimed.
+
+
+## 2026-11-27 — Second Codemagic TypeScript correction
+- Replaced unsupported React Native Video `viewType="textureView"` with the supported `viewType="texture"` value for the installed react-native-video 6.8.2 API.
+- Narrowed the AppAuth `prompt` parameter to the `select_account` literal type so the configuration satisfies react-native-app-auth 9.0.0 without weakening the auth configuration type.
+- Codemagic typecheck, lint, Jest and Android build must be rerun; no passing build is claimed.
