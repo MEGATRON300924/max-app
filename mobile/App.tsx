@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Video from 'react-native-video';
+import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {
   ActivityIndicator,
   AppState,
@@ -10,6 +11,7 @@ import {
   Platform,
   Pressable,
   StatusBar,
+  Share,
   StyleSheet,
   Switch,
   Text,
@@ -21,7 +23,7 @@ import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
 import type {ChatAttachment, ChatFileAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
-import {pickChatImages, uploadChatImage, type PickedImage} from './src/services/attachmentService';
+import {pickChatImages, takeChatPhoto, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
 
 const COLORS = {
@@ -44,6 +46,32 @@ const PROMPTS = [
   {label: 'bring your ideas to life', prompt: 'Help me turn an idea into a practical plan. ', icon: 'spark'},
   {label: 'Play a song', prompt: 'Play a song ', icon: 'music'},
 ];
+
+
+function UiIcon({name, size = 22, color = '#D9D9DE'}: {name: string; size?: number; color?: string}): React.JSX.Element {
+  const common = {stroke: color, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' as const};
+  let drawing: React.ReactNode;
+  switch (name) {
+    case 'menu': drawing = <><Path {...common} d="M3 6h18M3 12h18M3 18h18" /></>; break;
+    case 'share': drawing = <><Path {...common} d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></>; break;
+    case 'more': drawing = <><Circle cx="5" cy="12" r="1.6" fill={color}/><Circle cx="12" cy="12" r="1.6" fill={color}/><Circle cx="19" cy="12" r="1.6" fill={color}/></>; break;
+    case 'folder': drawing = <><Path {...common} d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><Path {...common} d="M12 11v6m-3-3h6"/></>; break;
+    case 'mic': drawing = <><Circle {...common} cx="12" cy="12" r="10"/><Path {...common} d="M5 9c3 0 4 9 7 9s4-9 7-9"/></>; break;
+    case 'send': drawing = <><Path fill={color} d="M3.2 2.8c-.8-.4-1.6.4-1.2 1.2l3.3 7.2c.2.4.2.8 0 1.2L2 19.6c-.4.8.4 1.6 1.2 1.2l17.5-8.1a.8.8 0 0 0 0-1.5z"/><Path {...common} d="M5.5 12h9"/></>; break;
+    case 'globe': drawing = <><Circle {...common} cx="12" cy="12" r="10"/><Path {...common} d="M22 12h-10m1-9.95S16 6 16 12s3 9.95 3 9.95M11 2.05S8 6 8 12s3 9.95 3 9.95M2.63 15.5H12m-9.37-7h18.74m.63 3.5-3-2m3 2-3 2"/></>; break;
+    case 'home': drawing = <><Path fill={color} d="M3 11.2 12 4l9 7.2v8.3h-6v-5h-6v5H3z"/></>; break;
+    case 'code': drawing = <><Path {...common} d="m8 7-5 5 5 5M16 7l5 5-5 5m-2-12-4 14"/></>; break;
+    case 'bulb': drawing = <><Path {...common} d="M9 18h6m-5 3h4m-2-19a7 7 0 0 0-4 12.75c.6.4 1 1.1 1 1.75h6c0-.65.4-1.35 1-1.75A7 7 0 0 0 12 2z"/></>; break;
+    case 'spark': drawing = <><Path fill={color} d="M12.8 21.8C16 21.2 20 18.9 20 13.1c0-5.3-3.9-8.8-6.7-10.4-.6-.4-1.3.1-1.3.8v1.8c0 1.4-.6 4.1-2.3 5.2-.9.6-1.8-.3-1.9-1.3l-.1-.8c-.1-1-1-1.6-1.9-.9C4.5 10.5 3 12.3 3 15.1c0 5.9 4.3 7.9 7.9 6.7z"/></>; break;
+    case 'music': drawing = <><Path {...common} d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3zm12-2a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3z"/></>; break;
+    case 'image': drawing = <><Rect {...common} x="3" y="3" width="18" height="18" rx="2"/><Circle {...common} cx="8.5" cy="8.5" r="1.5"/><Path {...common} d="m21 15-5-5L5 21"/></>; break;
+    case 'file': drawing = <><Path {...common} d="M6 2h8l5 5v15H6z"/><Path {...common} d="M14 2v6h5M9 13h7m-7 4h7"/></>; break;
+    case 'camera': drawing = <><Path {...common} d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><Circle {...common} cx="12" cy="13" r="4"/></>; break;
+    case 'plus': drawing = <><Path {...common} d="M12 5v14M5 12h14"/></>; break;
+    default: drawing = <Circle {...common} cx="12" cy="12" r="9"/>;
+  }
+  return <Svg width={size} height={size} viewBox="0 0 24 24">{drawing}</Svg>;
+}
 
 function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -76,6 +104,8 @@ function AppRoot(): React.JSX.Element {
   const [authError, setAuthError] = useState('');
   const [screen, setScreen] = useState<'chat' | 'settings'>('chat');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -160,6 +190,15 @@ function AppRoot(): React.JSX.Element {
       requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}));
     }
   }, [messages]);
+
+  const shareChat = useCallback(async () => {
+    const transcript = messages.map(message => `${message.role === 'user' ? 'You' : 'MAX'}: ${message.content}`).join('\n\n');
+    try {
+      await Share.share({title: 'MAX AI conversation', message: transcript || 'Chat with MAX AI — https://chat.max-ai.name.ng'});
+    } catch {
+      showToast('Could not open the share menu.');
+    }
+  }, [messages, showToast]);
 
   const currentConversation = useMemo(
     () => conversations.find(item => item.id === conversationId) ?? null,
@@ -350,6 +389,22 @@ function AppRoot(): React.JSX.Element {
     }
   }, [pickedImages.length, sending, showToast, uploadingImages]);
 
+  const addPhoto = useCallback(async () => {
+    if (sending || uploadingImages) return;
+    setAttachmentMenuOpen(false);
+    try {
+      const remaining = Math.max(0, 3 - pickedImages.length);
+      if (!remaining) {
+        showToast('Attach up to 3 images per message.');
+        return;
+      }
+      const captured = await takeChatPhoto();
+      setPickedImages(items => [...items, ...captured].slice(0, 3));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not open the camera.');
+    }
+  }, [pickedImages.length, sending, showToast, uploadingImages]);
+
   const removePickedImage = useCallback((uri: string) => {
     setPickedImages(items => items.filter(item => item.uri !== uri));
   }, []);
@@ -465,9 +520,20 @@ function AppRoot(): React.JSX.Element {
       <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
         <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
         <View style={styles.header}>
+          <Pressable accessibilityLabel="Open conversations" onPress={() => setDrawerOpen(true)} style={styles.headerAction}>
+            <UiIcon name="menu" size={25} color="#D7D7DC" />
+          </Pressable>
           <View style={styles.headerBrand}>
-            <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} />
+            <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} viewType="textureView" poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
             <Text style={styles.headerTitle}>MAX AI</Text>
+          </View>
+          <View style={styles.headerRight}>
+            <Pressable accessibilityLabel="Share chat" onPress={shareChat} style={styles.headerAction}>
+              <UiIcon name="share" size={22} />
+            </Pressable>
+            <Pressable accessibilityLabel="More options" onPress={() => setMoreOpen(true)} style={styles.headerAction}>
+              <UiIcon name="more" size={22} />
+            </Pressable>
           </View>
         </View>
 
@@ -488,15 +554,16 @@ function AppRoot(): React.JSX.Element {
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.welcomeIntro}>
-                  <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} />
-                  <Text style={styles.welcomeEyebrow}>
-                    <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeMax}>Max</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
+                  <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} viewType="textureView" poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
+                  <Text style={styles.welcomeEyebrow} accessibilityLabel="The Max AI Ecosystem">
+                    <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
                   <Text style={styles.emptyTitle}>MAX AI is here to help you</Text>
-                  <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex].prompt)}>
-                    <Text style={styles.promptIcon}>{PROMPTS[promptIndex].icon === 'spark' ? '♨' : PROMPTS[promptIndex].icon === 'globe' ? '◎' : PROMPTS[promptIndex].icon === 'home' ? '⌂' : PROMPTS[promptIndex].icon === 'code' ? '‹ ›' : PROMPTS[promptIndex].icon === 'learn' ? '✧' : '♫'}</Text>
+                  <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex].prompt)} accessibilityLabel={`Try this prompt: ${PROMPTS[promptIndex].label}`}>
+                    <UiIcon name={PROMPTS[promptIndex].icon === 'spark' ? 'spark' : PROMPTS[promptIndex].icon === 'globe' ? 'globe' : PROMPTS[promptIndex].icon === 'home' ? 'home' : PROMPTS[promptIndex].icon === 'code' ? 'code' : PROMPTS[promptIndex].icon === 'learn' ? 'bulb' : 'music'} size={22} color="#9DBBFF" />
                     <Text style={styles.promptText}>{PROMPTS[promptIndex].label}</Text>
-                  </Pressable>
+                    <View style={styles.promptCaret} />
+                  </Pressable>>
                 </View>
               </View>
             ) : (
@@ -558,17 +625,14 @@ function AppRoot(): React.JSX.Element {
                 </View>
               ) : null}
               <View style={styles.composer}>
-                <Pressable accessibilityLabel="Attach images" disabled={sending} onPress={addImages} style={styles.attachButton}>
-                  <Text style={styles.attachButtonText}>＋</Text>
-                </Pressable>
-                <Pressable accessibilityLabel="Attach documents" disabled={sending} onPress={addDocuments} style={styles.attachButton}>
-                  <Text style={styles.documentButtonText}>▤</Text>
+                <Pressable accessibilityLabel="Attach files" disabled={sending} onPress={() => setAttachmentMenuOpen(true)} style={styles.composerIcon}>
+                  <UiIcon name="folder" size={25} color="#D9D9DE" />
                 </Pressable>
                 <TextInput
                   value={draft}
                   onChangeText={setDraft}
-                  placeholder="Message MAX…"
-                  placeholderTextColor={COLORS.muted}
+                  placeholder="Message MAX..."
+                  placeholderTextColor="#85858D"
                   multiline
                   maxLength={10000}
                   editable={!sending}
@@ -576,12 +640,18 @@ function AppRoot(): React.JSX.Element {
                   returnKeyType="default"
                   textAlignVertical="center"
                 />
+                <Pressable accessibilityLabel="Voice input" disabled style={styles.composerIcon} onPress={() => showToast('Voice input is not connected in this build.')}>
+                  <UiIcon name="mic" size={25} color="#9A9AA2" />
+                </Pressable>
+                <Pressable accessibilityLabel="Talk to MAX" disabled style={styles.composerIcon} onPress={() => showToast('Voice conversation is not connected in this build.')}>
+                  <UiIcon name="mic" size={25} color="#9A9AA2" />
+                </Pressable>
                 <Pressable
                   accessibilityLabel="Send message"
                   disabled={(!draft.trim() && pickedImages.length === 0 && pickedDocuments.length === 0) || sending}
                   onPress={() => sendMessage()}
                   style={[styles.sendButton, ((!draft.trim() && pickedImages.length === 0 && pickedDocuments.length === 0) || sending) && styles.sendButtonDisabled]}>
-                  {sending ? <ActivityIndicator size="small" color="#08111D" /> : <Text style={styles.sendButtonText}>↑</Text>}
+                  {sending ? <ActivityIndicator size="small" color="#F7F7F7" /> : <UiIcon name="send" size={23} color="#F7F7F7" />}
                 </Pressable>
               </View>
               <Text style={styles.disclaimer}>MAX can make mistakes. Check important information.</Text>
@@ -589,6 +659,35 @@ function AppRoot(): React.JSX.Element {
           </KeyboardAvoidingView>
         )}
 
+
+        <Modal visible={attachmentMenuOpen} transparent animationType="fade" onRequestClose={() => setAttachmentMenuOpen(false)}>
+          <Pressable style={styles.menuBackdrop} onPress={() => setAttachmentMenuOpen(false)}>
+            <View style={styles.attachmentMenu}>
+              <Text style={styles.menuHeading}>Add to your message</Text>
+              <Pressable style={styles.menuOption} onPress={() => { setAttachmentMenuOpen(false); void addImages(); }}>
+                <UiIcon name="image" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Photos and images</Text>
+              </Pressable>
+              <Pressable style={styles.menuOption} onPress={() => { setAttachmentMenuOpen(false); void addDocuments(); }}>
+                <UiIcon name="file" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Files and documents</Text>
+              </Pressable>
+              <Pressable style={styles.menuOption} onPress={() => void addPhoto()}>
+                <UiIcon name="camera" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Take a photo</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+        <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
+          <Pressable style={styles.menuBackdrop} onPress={() => setMoreOpen(false)}>
+            <View style={styles.moreMenu}>
+              <Pressable style={styles.menuOption} onPress={() => { setMoreOpen(false); startNewChat(); }}>
+                <UiIcon name="plus" size={20} /><Text style={styles.menuOptionText}>New chat</Text>
+              </Pressable>
+              <Pressable style={styles.menuOption} onPress={() => { setMoreOpen(false); openSettings(); }}>
+                <UiIcon name="more" size={20} /><Text style={styles.menuOptionText}>Settings</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Modal>
         {previewImage ? (
           <Modal visible animationType="fade" transparent onRequestClose={() => setPreviewImage(null)}>
             <View style={styles.imagePreviewBackdrop}>
@@ -772,24 +871,31 @@ const styles = StyleSheet.create({
   smallMuted: {fontSize: 12, color: COLORS.muted, marginTop: 18},
   errorText: {fontSize: 13, color: COLORS.danger, textAlign: 'center', marginTop: 14},
   mutedText: {fontSize: 13, color: COLORS.muted},
-  header: {height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#252525'},
+  header: {height: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#252525'},
+  headerAction: {width: 38, height: 42, alignItems: 'center', justifyContent: 'center'},
+  headerRight: {flexDirection: 'row', alignItems: 'center', gap: 5},
   headerIcon: {width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center'},
   headerIconText: {fontSize: 22, color: COLORS.text},
-  headerBrand: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10},
-  headerOrb: {width: 22, height: 22},
+  headerBrand: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9},
+  headerOrb: {width: 30, height: 30, backgroundColor: 'transparent'},
+  welcomeOrb: {width: 190, height: 190, marginBottom: 34, backgroundColor: 'transparent'},
   headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.1, color: '#F7F7F7'},
   chatArea: {flex: 1},
   emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 90},
   welcomeIntro: {width: '100%', alignItems: 'center', justifyContent: 'center'},
-  welcomeOrb: {width: 184, height: 184, marginBottom: 34},
-  welcomeEyebrow: {fontSize: 21, fontWeight: '800', marginBottom: 16},
+  
+  welcomeEyebrow: {fontSize: 21, fontWeight: '800', marginBottom: 16, letterSpacing: -0.4},
+  welcomeM: {color: '#60C9F4'},
+  welcomeA: {color: '#F05B9D'},
+  welcomeX: {color: '#F4F4F8'},
   welcomeThe: {color: '#62C8F4'},
   welcomeMax: {color: '#F05B9D'},
   welcomeEcosystem: {color: '#F1F1F1'},
   greeting: {fontSize: 15, color: COLORS.accent, fontWeight: '600', marginBottom: 12},
   emptyTitle: {fontSize: 32, lineHeight: 39, fontWeight: '800', letterSpacing: -1.2, color: '#F4F4FA', textAlign: 'center', marginBottom: 12},
-  rotatingPrompt: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%'},
-  promptIcon: {fontSize: 25, color: '#91A9E8', marginRight: 10},
+  rotatingPrompt: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 6, maxWidth: '100%', gap: 9},
+  promptCaret: {width: 2, height: 24, backgroundColor: '#9DBBFF', marginLeft: 1},
+  
   promptText: {fontSize: 22, fontWeight: '800', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
   promptArrow: {fontSize: 18, color: COLORS.accent},
   suggestionRow: {flexDirection: 'row', gap: 8, marginTop: 12, width: '100%'},
@@ -810,7 +916,7 @@ const styles = StyleSheet.create({
   activityProgressTrack: {height: 3, maxWidth: 180, borderRadius: 3, backgroundColor: COLORS.border, overflow: 'hidden'},
   activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
-  composerWrap: {paddingHorizontal: 12, paddingTop: 9, paddingBottom: 8, borderTopWidth: 0},
+  composerWrap: {paddingHorizontal: 16, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#202024', backgroundColor: '#0B0B0F'},
   attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
   documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},
   pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},
@@ -838,12 +944,19 @@ const styles = StyleSheet.create({
   imagePreviewClose: {position: 'absolute', right: 18, top: 38, zIndex: 2, padding: 8},
   imagePreviewFull: {width: '100%', height: '78%'},
   imagePreviewName: {fontSize: 13, color: COLORS.text, marginTop: 12},
-  composer: {minHeight: 78, maxHeight: 150, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#292929', borderRadius: 27, backgroundColor: '#0B0B0B', padding: 10},
-  input: {flex: 1, color: COLORS.text, fontSize: 16, maxHeight: 120, paddingHorizontal: 13, paddingTop: 9, paddingBottom: 8},
-  sendButton: {width: 48, height: 48, borderRadius: 17, backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center'},
+  composer: {minHeight: 66, maxHeight: 145, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#303036', borderRadius: 23, backgroundColor: '#0B0B0F', paddingHorizontal: 10, paddingVertical: 7, gap: 6},
+  input: {flex: 1, color: COLORS.text, fontSize: 16, maxHeight: 120, minHeight: 42, paddingHorizontal: 7, paddingTop: 9, paddingBottom: 8},
+  sendButton: {width: 44, height: 44, borderRadius: 14, backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center'},
+  composerIcon: {width: 38, height: 42, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
   sendButtonDisabled: {opacity: 0.45},
-  sendButtonText: {fontSize: 23, fontWeight: '700', color: '#08111D', lineHeight: 27},
+  
   disclaimer: {fontSize: 11, color: '#8A8A8A', textAlign: 'center', marginTop: 7},
+  menuBackdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.42)', justifyContent: 'flex-end', padding: 16},
+  attachmentMenu: {backgroundColor: '#17171C', borderRadius: 18, borderWidth: 1, borderColor: '#34343B', padding: 14, marginBottom: 12},
+  moreMenu: {alignSelf: 'flex-end', marginTop: 62, marginRight: 10, backgroundColor: '#17171C', borderRadius: 14, borderWidth: 1, borderColor: '#34343B', padding: 8, minWidth: 190},
+  menuHeading: {fontSize: 13, fontWeight: '700', color: '#A9A9B1', paddingHorizontal: 10, paddingVertical: 8},
+  menuOption: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 10, borderRadius: 10},
+  menuOptionText: {fontSize: 14, color: '#F2F2F4'},
   toast: {position: 'absolute', left: 16, right: 16, bottom: 90, backgroundColor: '#242A33', padding: 12, borderRadius: 12},
   toastText: {color: COLORS.text, fontSize: 13, textAlign: 'center'},
   modalBackdrop: {flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.58)'},
