@@ -44,7 +44,7 @@ class MaxNotificationService {
 
   private async externalDeviceId(): Promise<string> {
     const stored = await Keychain.getGenericPassword({service: EXTERNAL_ID_SERVICE});
-    if (stored?.password) return stored.password;
+    if (stored && stored.password) return stored.password;
     const generated = generateExternalDeviceId();
     await Keychain.setGenericPassword('max-ai-device', generated, {service: EXTERNAL_ID_SERVICE});
     return generated;
