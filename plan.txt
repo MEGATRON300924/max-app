@@ -170,3 +170,9 @@ Last updated: 2026-11-20
 - Removed the unused `Suggestion` component; it was not rendered anywhere in the app. The active welcome prompt UI remains unchanged.
 - This addresses the two ESLint errors (`no-unused-vars`) reported by Codemagic. Existing lint warnings are non-blocking and have not been changed in this pass.
 - Codemagic must be rerun to verify lint, tests and Android build; no successful build is claimed.
+
+
+## 2026-11-27 — Codemagic Jest preset correction
+- Updated `mobile/jest.config.js` to use `@react-native/jest-preset` instead of `react-native`.
+- React Native 0.88.1 uses the separately published preset package; the app already declares matching `@react-native/jest-preset` 0.88.1 in devDependencies. The old preset name caused Jest's validation error before test discovery.
+- No tests were skipped and no Jest validation was disabled. The next Codemagic run must verify that Jest now loads the preset and execute the test suite.
