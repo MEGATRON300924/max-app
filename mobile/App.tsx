@@ -754,11 +754,11 @@ function AppRoot(): React.JSX.Element {
 
 function parseMultipleChoice(content: string): {prompt: string; options: Array<{label: string; text: string}>} | null {
   const lines = content.split(/\r?\n/);
-  const first = lines.findIndex(line => /^\s*[A-D][).:]\s+.+/.test(line));
+  const first = lines.findIndex(line => /^\s*(?:option\s+)?[A-D](?:\s+button)?[).:]?\s+.+/i.test(line));
   if (first < 1) return null;
   const options: Array<{label: string; text: string}> = [];
   for (const line of lines.slice(first)) {
-    const match = line.match(/^\s*([A-D])[).:]\s+(.+)$/);
+    const match = line.match(/^\s*(?:option\s+)?([A-D])(?:\s+button)?[).:]?\s+(.+)$/i);
     if (!match) break;
     options.push({label: match[1].toUpperCase(), text: match[2].trim()});
   }
