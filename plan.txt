@@ -157,3 +157,9 @@ Last updated: 2026-11-20
 - Replaced unsupported React Native Video `viewType="textureView"` with the supported `viewType="texture"` value for the installed react-native-video 6.8.2 API.
 - Narrowed the AppAuth `prompt` parameter to the `select_account` literal type so the configuration satisfies react-native-app-auth 9.0.0 without weakening the auth configuration type.
 - Codemagic typecheck, lint, Jest and Android build must be rerun; no passing build is claimed.
+
+
+## 2026-11-27 — Third Codemagic TypeScript correction
+- Removed the `viewType` prop from both React Native Video components. In react-native-video 6.8.2, the installed type declaration does not accept the string values attempted in earlier fixes; the Android default is TextureView, so removing the unsupported prop preserves the intended TextureView rendering behavior.
+- Updated react-native-app-auth refresh invocation to pass `{ refreshToken }` as the required RefreshConfiguration object rather than a bare string.
+- TypeScript, lint, tests and Android build remain to be rerun in Codemagic; no passing build is claimed.
