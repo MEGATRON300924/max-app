@@ -163,3 +163,10 @@ Last updated: 2026-11-20
 - Removed the `viewType` prop from both React Native Video components. In react-native-video 6.8.2, the installed type declaration does not accept the string values attempted in earlier fixes; the Android default is TextureView, so removing the unsupported prop preserves the intended TextureView rendering behavior.
 - Updated react-native-app-auth refresh invocation to pass `{ refreshToken }` as the required RefreshConfiguration object rather than a bare string.
 - TypeScript, lint, tests and Android build remain to be rerun in Codemagic; no passing build is claimed.
+
+
+## 2026-11-27 — Codemagic ESLint correction
+- Removed the unused `currentConversation` memo and its now-unneeded `useMemo` import from `mobile/App.tsx`.
+- Removed the unused `Suggestion` component; it was not rendered anywhere in the app. The active welcome prompt UI remains unchanged.
+- This addresses the two ESLint errors (`no-unused-vars`) reported by Codemagic. Existing lint warnings are non-blocking and have not been changed in this pass.
+- Codemagic must be rerun to verify lint, tests and Android build; no successful build is claimed.
