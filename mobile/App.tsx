@@ -191,6 +191,11 @@ function AppRoot(): React.JSX.Element {
     }
   }, [messages]);
 
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    setTimeout(() => setToast(''), 3500);
+  }, []);
+
   const shareChat = useCallback(async () => {
     const transcript = messages.map(message => `${message.role === 'user' ? 'You' : 'MAX'}: ${message.content}`).join('\n\n');
     try {
@@ -204,11 +209,6 @@ function AppRoot(): React.JSX.Element {
     () => conversations.find(item => item.id === conversationId) ?? null,
     [conversations, conversationId],
   );
-
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    setTimeout(() => setToast(''), 3500);
-  }, []);
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -487,7 +487,7 @@ function AppRoot(): React.JSX.Element {
     return (
       <SafeAreaProvider>
         <SafeAreaView style={styles.centered}>
-          <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+          <StatusBar barStyle="light-content"  />
           <ActivityIndicator color={COLORS.accent} size="large" />
           <Text style={styles.mutedText}>Connecting to MAX Account…</Text>
         </SafeAreaView>
@@ -499,7 +499,7 @@ function AppRoot(): React.JSX.Element {
     return (
       <SafeAreaProvider>
         <SafeAreaView style={styles.welcome}>
-          <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+          <StatusBar barStyle="light-content"  />
           <View style={styles.brandMark}><Text style={styles.brandMarkText}>M</Text></View>
           <Text style={styles.brandTitle}>MAX AI</Text>
           <Text style={styles.welcomeDescription}>
@@ -518,13 +518,13 @@ function AppRoot(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.app} edges={['top', 'left', 'right']}>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+        <StatusBar barStyle="light-content"  />
         <View style={styles.header}>
           <Pressable accessibilityLabel="Open conversations" onPress={() => setDrawerOpen(true)} style={styles.headerAction}>
             <UiIcon name="menu" size={25} color="#D7D7DC" />
           </Pressable>
           <View style={styles.headerBrand}>
-            <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} viewType="textureView" poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
+            <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} viewType={'textureView' as const} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
             <Text style={styles.headerTitle}>MAX AI</Text>
           </View>
           <View style={styles.headerRight}>
@@ -554,7 +554,7 @@ function AppRoot(): React.JSX.Element {
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.welcomeIntro}>
-                  <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} viewType="textureView" poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
+                  <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} viewType={'textureView' as const} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" />
                   <Text style={styles.welcomeEyebrow} accessibilityLabel="The Max AI Ecosystem">
                     <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
@@ -574,7 +574,7 @@ function AppRoot(): React.JSX.Element {
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
                 renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} />}
-                ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : null}
+                ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : undefined}
                 ListFooterComponent={
                   sending ? (
                     <View style={styles.activityRow}>
