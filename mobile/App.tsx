@@ -886,7 +886,7 @@ const styles = StyleSheet.create({
   rotatingPrompt: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 6, maxWidth: '100%', gap: 9},
   promptCaret: {width: 2, height: 24, backgroundColor: '#9DBBFF', marginLeft: 1},
   
-  promptText: {fontSize: 18, fontWeight: '750', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
+  promptText: {fontSize: 18, fontWeight: '700', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
   promptArrow: {fontSize: 18, color: COLORS.accent},
   suggestionRow: {flexDirection: 'row', gap: 8, marginTop: 12, width: '100%'},
   suggestion: {flex: 1, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 11, paddingHorizontal: 8, alignItems: 'center'},
@@ -899,7 +899,7 @@ const styles = StyleSheet.create({
   assistantAvatarImage: {width: 25, height: 25, borderRadius: 13},
   messageBubble: {maxWidth: '86%', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 16},
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
-  assistantBubble: {backgroundColor: COLORS.surface, borderTopLeftRadius: 5},
+  assistantBubble: {backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, borderTopLeftRadius: 0},
   messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
   activityRow: {flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 36, paddingTop: 4},
   activityCopy: {flex: 1, gap: 5},
