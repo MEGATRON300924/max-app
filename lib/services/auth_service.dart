@@ -170,7 +170,14 @@ class MaxAuthService {
       refreshToken: result?.refreshToken,
       expiresAt: result?.accessTokenExpirationDateTime,
     );
-    await _loadUser();
+    try {
+      await _loadUser();
+    } catch (error) {
+      if (error is MaxAuthException && error.statusCode == 401) {
+        await _clearSession();
+      }
+      rethrow;
+    }
   }
 
   Future<String> requireAccessToken() async {
