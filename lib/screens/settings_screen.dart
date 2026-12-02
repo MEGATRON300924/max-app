@@ -269,7 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _readOnlyField('Time zone', _timezone),
                     _notice(_profileError),
                     const Text(
-                      'Profile editing is not enabled for this native OAuth client yet. MAX Auth currently reserves profile:write for its existing official webchat client.',
+                      'Profile editing isn't available in this app yet. You can update your details in the MAX Auth dashboard.',
                       style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                     ),
                     Align(
@@ -321,7 +321,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _section(
                   'Personalisation',
-                  'Your MAX AI profile is read from MAX Auth.',
+                  'Manage your profile details and account preferences.',
                   [
                     _readOnlyField('Interests', _interests),
                     _readOnlyField('Preferred languages', _languages),
