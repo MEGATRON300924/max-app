@@ -122,11 +122,11 @@ function decodeEventData(raw: string): unknown {
 }
 
 export class MaxApi {
-  private async headers(): Promise<Record<string, string>> {
+  private headers(token: string): Record<string, string> {
     return {
       Accept: 'application/json',
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${await maxAuth.getAccessToken()}`,
+      Authorization: `Bearer ${token}`,
     };
   }
 
@@ -135,10 +135,8 @@ export class MaxApi {
     const send = (accessToken: string) => fetch(apiUrl(AppConfig.backendBase, path), {
       ...init,
       headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
         ...(init.headers as Record<string, string> | undefined),
-        Authorization: `Bearer ${accessToken}`,
+        ...this.headers(accessToken),
       },
     });
     let response = await send(token);
