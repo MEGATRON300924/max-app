@@ -78,7 +78,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build debug APK
         working-directory: mobile/android
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: bash ./gradlew --no-daemon --stacktrace assembleDebug
       - name: Upload debug APK
         if: always() && hashFiles('mobile/android/app/build/outputs/apk/debug/app-debug.apk') != ''
         uses: actions/upload-artifact@v4
