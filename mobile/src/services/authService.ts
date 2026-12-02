@@ -127,7 +127,14 @@ class MaxAuthService {
         : undefined,
     };
     await this.persistSession();
-    return this.loadUser();
+    try {
+      return await this.loadUser();
+    } catch (error) {
+      if (error instanceof MaxAuthRequestError && error.statusCode === 401) {
+        await this.clearSession();
+      }
+      throw error;
+    }
   }
 
   async getAccessToken(): Promise<string> {
