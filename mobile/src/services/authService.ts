@@ -26,6 +26,22 @@ const authConfig = {
   additionalParameters: {prompt: 'select_account' as const},
 };
 
+class MaxAuthRequestError extends Error {
+  constructor(message: string, readonly statusCode: number) {
+    super(message);
+    this.name = 'MaxAuthRequestError';
+  }
+}
+
+function isInvalidRefreshGrant(error: unknown): boolean {
+  const value = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+  const message = [value.code, value.error, value.message, error instanceof Error ? error.message : '']
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return /invalid_grant|invalid refresh token|refresh token.{0,20}(invalid|expired)|refresh_token_invalid/.test(message);
+}
+
 type Listener = (user: MaxUser | null) => void;
 
 class MaxAuthService {
@@ -53,28 +69,46 @@ class MaxAuthService {
   }
 
   async initialize(): Promise<MaxUser | null> {
+    let stored: false | Keychain.UserCredentials;
     try {
-      const stored = await Keychain.getGenericPassword({service: KEYCHAIN_SERVICE});
-      if (!stored) return null;
+      stored = await Keychain.getGenericPassword({service: KEYCHAIN_SERVICE});
+    } catch {
+      return null;
+    }
+    if (!stored) return null;
 
-      const parsed = JSON.parse(stored.password) as StoredSession;
-      if (!parsed.accessToken) {
-        await this.clearSession();
-        return null;
-      }
-      this.session = parsed;
+    let parsed: StoredSession;
+    try {
+      parsed = JSON.parse(stored.password) as StoredSession;
+    } catch {
+      await this.clearSession();
+      return null;
+    }
+    if (!parsed.accessToken) {
+      await this.clearSession();
+      return null;
+    }
+    this.session = parsed;
 
-      if (this.needsRefresh()) {
+    if (this.needsRefresh()) {
+      try {
         const refreshed = await this.refreshSession();
         if (!refreshed && !this.hasUsableAccessToken()) {
           await this.clearSession();
           return null;
         }
+      } catch {
+        // A temporary network failure must not erase a still-usable session.
+        if (!this.hasUsableAccessToken()) return null;
       }
+    }
 
+    try {
       return await this.loadUser();
-    } catch {
-      await this.clearSession();
+    } catch (error) {
+      if (error instanceof MaxAuthRequestError && error.statusCode === 401) {
+        await this.clearSession();
+      }
       return null;
     }
   }
@@ -98,9 +132,13 @@ class MaxAuthService {
 
   async getAccessToken(): Promise<string> {
     if (this.needsRefresh()) {
-      const refreshed = await this.refreshSession();
-      if (!refreshed && !this.hasUsableAccessToken()) {
-        throw new Error('Your MAX Account session has expired. Sign in again.');
+      try {
+        const refreshed = await this.refreshSession();
+        if (!refreshed && !this.hasUsableAccessToken()) {
+          throw new Error('Your MAX Account session has expired. Sign in again.');
+        }
+      } catch (error) {
+        if (!this.hasUsableAccessToken()) throw error;
       }
     }
 
@@ -109,6 +147,18 @@ class MaxAuthService {
       throw new Error('Sign in to your MAX Account to continue.');
     }
     return token;
+  }
+
+  async refreshAfterUnauthorized(rejectedToken: string): Promise<string> {
+    if (this.session?.accessToken !== rejectedToken) {
+      return this.getAccessToken();
+    }
+    const refreshed = await this.refreshSession();
+    if (!refreshed || !this.session?.accessToken) {
+      await this.clearSession();
+      throw new Error('Your MAX Account session has expired. Sign in again.');
+    }
+    return this.session.accessToken;
   }
 
   private needsRefresh(): boolean {
@@ -148,10 +198,13 @@ class MaxAuthService {
           : undefined,
       };
       await this.persistSession();
-      if (this.currentUser) await this.loadUser();
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      if (isInvalidRefreshGrant(error)) {
+        await this.clearSession();
+        return false;
+      }
+      throw error;
     }
   }
 
@@ -165,18 +218,23 @@ class MaxAuthService {
   }
 
   private async loadUser(): Promise<MaxUser> {
-    const token = this.session?.accessToken;
+    let token = this.session?.accessToken;
     if (!token) throw new Error('No MAX Auth access token is available.');
 
-    const response = await fetch(`${AppConfig.authBase}/oauth/userinfo`, {
+    const fetchUserInfo = (accessToken: string) => fetch(`${AppConfig.authBase}/oauth/userinfo`, {
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${accessToken}`,
       },
     });
+    let response = await fetchUserInfo(token);
+    if (response.status === 401) {
+      token = await this.refreshAfterUnauthorized(token);
+      response = await fetchUserInfo(token);
+    }
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error('MAX Auth could not verify this account.');
+      throw new MaxAuthRequestError('MAX Auth could not verify this account.', response.status);
     }
 
     const payload = this.unwrapUser(body);
