@@ -69,7 +69,7 @@ class MaxAuthService {
   }
 
   async initialize(): Promise<MaxUser | null> {
-    let stored: false | Keychain.UserCredentials;
+    let stored: Awaited<ReturnType<typeof Keychain.getGenericPassword>>;
     try {
       stored = await Keychain.getGenericPassword({service: KEYCHAIN_SERVICE});
     } catch {
