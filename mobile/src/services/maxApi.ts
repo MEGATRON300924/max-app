@@ -131,10 +131,21 @@ export class MaxApi {
   }
 
   private async request(path: string, init: RequestInit = {}): Promise<unknown> {
-    const response = await fetch(apiUrl(AppConfig.backendBase, path), {
+    let token = await maxAuth.getAccessToken();
+    const send = (accessToken: string) => fetch(apiUrl(AppConfig.backendBase, path), {
       ...init,
-      headers: await this.headers(),
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(init.headers as Record<string, string> | undefined),
+        Authorization: `Bearer ${accessToken}`,
+      },
     });
+    let response = await send(token);
+    if (response.status === 401) {
+      token = await maxAuth.refreshAfterUnauthorized(token);
+      response = await send(token);
+    }
     const payload: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw new MaxApiError(
@@ -333,85 +344,95 @@ export class MaxApi {
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       void (async () => {
-      try {
-        const token = await maxAuth.getAccessToken();
-        const xhr = new XMLHttpRequest();
-        const parser = new SseParser();
-        let responseOffset = 0;
-        let streamError: Error | null = null;
+        try {
+          const initialToken = await maxAuth.getAccessToken();
+          const sendWithToken = (token: string, canRetry: boolean) => {
+            const xhr = new XMLHttpRequest();
+            const parser = new SseParser();
+            let responseOffset = 0;
+            let streamError: Error | null = null;
 
-        const dispatch = (events: Array<{name: string; data: string}>) => {
-          for (const event of events) {
-            const payload = decodeEventData(event.data);
-            if (event.name === 'text_delta') {
-              if (typeof payload === 'string') handlers.onText(payload);
-              else {
-                const text = asMap(payload).text;
-                if (typeof text === 'string') handlers.onText(text);
+            const dispatch = (events: Array<{name: string; data: string}>) => {
+              for (const event of events) {
+                const payload = decodeEventData(event.data);
+                if (event.name === 'text_delta') {
+                  if (typeof payload === 'string') handlers.onText(payload);
+                  else {
+                    const text = asMap(payload).text;
+                    if (typeof text === 'string') handlers.onText(text);
+                  }
+                } else if (event.name === 'response_completed') {
+                  handlers.onCompleted?.(asMap(payload));
+                } else if (
+                  event.name === 'activity'
+                  || event.name === 'tool_progress'
+                  || event.name === 'connection_status'
+                ) {
+                  const activity = normalizeActivity(payload, event.name);
+                  if (activity) handlers.onActivity?.(activity);
+                } else if (event.name === 'response_error') {
+                  streamError = new MaxApiError(
+                    errorMessage(payload, 'MAX could not complete this response.'),
+                  );
+                }
               }
-            } else if (event.name === 'response_completed') {
-              handlers.onCompleted?.(asMap(payload));
-            } else if (
-              event.name === 'activity'
-              || event.name === 'tool_progress'
-              || event.name === 'connection_status'
-            ) {
-              const activity = normalizeActivity(payload, event.name);
-              if (activity) handlers.onActivity?.(activity);
-            } else if (event.name === 'response_error') {
-              streamError = new MaxApiError(
-                errorMessage(payload, 'MAX could not complete this response.'),
-              );
-            }
-          }
-        };
+            };
 
-        xhr.open(
-          'POST',
-          apiUrl(
-            AppConfig.backendBase,
-            `conversations/${encodeURIComponent(conversationId)}/messages/stream`,
-          ),
-          true,
-        );
-        xhr.setRequestHeader('Accept', 'text/event-stream');
-        xhr.setRequestHeader('Content-Type', 'application/json');
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-        if (deviceId) xhr.setRequestHeader('X-MAX-Device-ID', deviceId);
-        xhr.timeout = 120_000;
+            xhr.open(
+              'POST',
+              apiUrl(
+                AppConfig.backendBase,
+                `conversations/${encodeURIComponent(conversationId)}/messages/stream`,
+              ),
+              true,
+            );
+            xhr.setRequestHeader('Accept', 'text/event-stream');
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            if (deviceId) xhr.setRequestHeader('X-MAX-Device-ID', deviceId);
+            xhr.timeout = 120_000;
 
-        xhr.onprogress = () => {
-          const text = xhr.responseText.slice(responseOffset);
-          responseOffset = xhr.responseText.length;
-          dispatch(parser.push(text));
-        };
-        xhr.onload = () => {
-          const remaining = xhr.responseText.slice(responseOffset);
-          dispatch(parser.push(remaining, true));
-          if (xhr.status < 200 || xhr.status >= 300) {
-            let payload: unknown = null;
-            try {
-              payload = JSON.parse(xhr.responseText) as unknown;
-            } catch {
-              payload = null;
-            }
-            reject(new MaxApiError(
-              errorMessage(payload, `MAX could not send this message (${xhr.status}).`),
-              xhr.status,
-            ));
-          } else if (streamError) {
-            reject(streamError);
-          } else {
-            resolve();
-          }
-        };
-        xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
-        xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
-        xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
-        xhr.send(JSON.stringify({content, attachmentIds, imageContext, documentContext, cloudFiles}));
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error('Unable to send your message.'));
-      }
+            xhr.onprogress = () => {
+              const text = xhr.responseText.slice(responseOffset);
+              responseOffset = xhr.responseText.length;
+              dispatch(parser.push(text));
+            };
+            xhr.onload = () => {
+              if (xhr.status === 401 && canRetry) {
+                void maxAuth.refreshAfterUnauthorized(token)
+                  .then(refreshedToken => sendWithToken(refreshedToken, false))
+                  .catch(error => reject(error instanceof Error ? error : new Error('MAX authentication failed.')));
+                return;
+              }
+              const remaining = xhr.responseText.slice(responseOffset);
+              dispatch(parser.push(remaining, true));
+              if (xhr.status < 200 || xhr.status >= 300) {
+                let payload: unknown = null;
+                try {
+                  payload = JSON.parse(xhr.responseText) as unknown;
+                } catch {
+                  payload = null;
+                }
+                reject(new MaxApiError(
+                  errorMessage(payload, `MAX could not send this message (${xhr.status}).`),
+                  xhr.status,
+                ));
+              } else if (streamError) {
+                reject(streamError);
+              } else {
+                resolve();
+              }
+            };
+            xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
+            xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
+            xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
+            xhr.send(JSON.stringify({content, attachmentIds, imageContext, documentContext, cloudFiles}));
+          };
+
+          sendWithToken(initialToken, true);
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error('Unable to send your message.'));
+        }
       })();
     });
   }
