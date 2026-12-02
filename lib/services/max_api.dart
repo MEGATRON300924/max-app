@@ -27,11 +27,14 @@ class MaxApi {
   final MaxAuthService _auth;
   final http.Client _client = http.Client();
 
-  Future<Map<String, String>> _headers({bool includeWebOrigin = false}) async {
+  Map<String, String> _headers(
+    String accessToken, {
+    bool includeWebOrigin = false,
+  }) {
     return {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${await _auth.requireAccessToken()}',
+      'Authorization': 'Bearer $accessToken',
       if (includeWebOrigin) 'Origin': AppConfig.webBase,
     };
   }
@@ -91,15 +94,26 @@ class MaxApi {
     Map<String, dynamic>? body,
     bool includeWebOrigin = false,
   }) async {
-    final request = http.Request(method, uri)
-      ..headers.addAll(await _headers(includeWebOrigin: includeWebOrigin));
-    if (body != null) request.body = jsonEncode(body);
+    Future<http.Response> send(String accessToken) async {
+      final request = http.Request(method, uri)
+        ..headers.addAll(_headers(
+          accessToken,
+          includeWebOrigin: includeWebOrigin,
+        ));
+      if (body != null) request.body = jsonEncode(body);
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      return http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 45));
+    }
 
-    final streamed = await _client
-        .send(request)
-        .timeout(const Duration(seconds: 30));
-    final response = await http.Response.fromStream(streamed)
-        .timeout(const Duration(seconds: 45));
+    var token = await _auth.requireAccessToken();
+    var response = await send(token);
+    if (response.statusCode == 401) {
+      token = await _auth.refreshAfterUnauthorized(token);
+      response = await send(token);
+    }
     return _decode(response);
   }
 
@@ -173,19 +187,25 @@ class MaxApi {
     String content, {
     void Function(Map<String, dynamic>)? onCompleted,
   }) async* {
-    final request = http.Request(
-      'POST',
-      AppConfig.backendUri(
-        'conversations/${Uri.encodeComponent(conversationId)}/messages/stream',
-      ),
+    final streamUri = AppConfig.backendUri(
+      'conversations/${Uri.encodeComponent(conversationId)}/messages/stream',
     );
-    request.headers.addAll(await _headers());
-    request.headers['Accept'] = 'text/event-stream';
-    request.body = jsonEncode({'content': content});
 
-    final response = await _client
-        .send(request)
-        .timeout(const Duration(seconds: 30));
+    Future<http.StreamedResponse> sendStream(String accessToken) async {
+      final request = http.Request('POST', streamUri);
+      request.headers.addAll(_headers(accessToken));
+      request.headers['Accept'] = 'text/event-stream';
+      request.body = jsonEncode({'content': content});
+      return _client.send(request).timeout(const Duration(seconds: 30));
+    }
+
+    var token = await _auth.requireAccessToken();
+    var response = await sendStream(token);
+    if (response.statusCode == 401) {
+      await response.stream.drain<void>();
+      token = await _auth.refreshAfterUnauthorized(token);
+      response = await sendStream(token);
+    }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final raw = await response.stream.bytesToString();
