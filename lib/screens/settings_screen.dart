@@ -240,7 +240,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _section(
                   'Account',
-                  'Your MAX identity and profile are read from MAX Auth.',
+                  'Manage your profile details and account preferences.',
                   [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
