@@ -28,7 +28,7 @@ void main() {
       );
       expect(
         AppConfig.backendUri('conversations').toString(),
-        'https://max-backend-z0ee.onrender.com/api/v1/conversations',
+        'https://ai.max-ai.name.ng/api/v1/conversations',
       );
     });
 
