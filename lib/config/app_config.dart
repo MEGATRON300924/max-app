@@ -6,7 +6,7 @@ abstract final class AppConfig {
   static const appName = 'Max AI';
 
   static const authBase = 'https://auth.max-ai.name.ng/api/v1';
-  static const backendBase = 'https://max-backend-z0ee.onrender.com/api/v1';
+  static const backendBase = 'https://ai.max-ai.name.ng/api/v1';
   static const webBase = 'https://chat.max-ai.name.ng';
 
   static const androidApplicationId = 'ng.name.maxai.max_chat';

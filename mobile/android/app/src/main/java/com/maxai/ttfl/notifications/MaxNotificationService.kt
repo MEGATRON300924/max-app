@@ -266,7 +266,7 @@ class MaxNotificationService : Service() {
 
   companion object {
     private const val TAG = "MaxNotificationService"
-    private const val EVENTS_URL = "https://max-backend-z0ee.onrender.com/api/v1/events/device-stream"
+    private const val EVENTS_URL = "https://ai.max-ai.name.ng/api/v1/events/device-stream"
     private const val SERVICE_CHANNEL_ID = "max_background_connection"
     private const val EVENT_CHANNEL_ID = "max_updates"
     private const val SERVICE_NOTIFICATION_ID = 7401
