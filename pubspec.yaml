@@ -9,6 +9,7 @@ dependencies:
     sdk: flutter
   flutter_appauth: ^8.0.3
   flutter_secure_storage: ^9.2.4
+  flutter_svg: ^2.0.10+1
   http: ^1.2.2
   just_audio: ^0.9.42
   video_player: ^2.9.2
@@ -35,6 +36,19 @@ flutter:
     - assets/max-intro.mp3
     - assets/max-orb.webm
     - assets/max-ai-icon.png
+    - assets/favicon2.png
+    - assets/icons/
+    - assets/icons/school/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.otf
+        - asset: assets/fonts/Inter-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.otf
+          weight: 700
 flutter_launcher_icons:
   android: true
   ios: false

@@ -185,6 +185,7 @@ class MaxApi {
   Stream<String> sendMessage(
     String conversationId,
     String content, {
+    bool codingMode = false,
     void Function(Map<String, dynamic>)? onCompleted,
   }) async* {
     final streamUri = AppConfig.backendUri(
@@ -195,7 +196,10 @@ class MaxApi {
       final request = http.Request('POST', streamUri);
       request.headers.addAll(_headers(accessToken));
       request.headers['Accept'] = 'text/event-stream';
-      request.body = jsonEncode({'content': content});
+      request.body = jsonEncode({
+        'content': content,
+        if (codingMode) 'codingMode': true,
+      });
       return _client.send(request).timeout(const Duration(seconds: 30));
     }
 
@@ -295,6 +299,93 @@ class MaxApi {
     if (dataLines.isNotEmpty) {
       yield _SseEvent(eventName, dataLines.join('\n'));
     }
+  }
+
+  /// Starts an anonymous MAX guest session (`POST /guest/sessions`).
+  Future<Map<String, dynamic>> createGuestSession() async {
+    final response = await _client
+        .post(
+          AppConfig.backendUri('guest/sessions'),
+          headers: const {'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 20));
+    return _asMap(_decode(response), 'guest session');
+  }
+
+  /// Sends one guest turn straight to MAX Backend (`POST /guest/messages`).
+  /// [turns] use the roles `user` and `model`, newest last.
+  Future<String> sendGuestMessage(
+    String sessionToken,
+    List<Map<String, String>> turns,
+  ) async {
+    if (turns.isEmpty || turns.last['role'] != 'user') {
+      throw MaxApiException(
+        'MAX could not prepare this guest message. Please try again.',
+      );
+    }
+    final response = await _client
+        .post(
+          AppConfig.backendUri('guest/messages'),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'X-MAX-Guest-Session': sessionToken,
+          },
+          body: jsonEncode({
+            'latestContent': turns.last['content'],
+            'messages': turns,
+          }),
+        )
+        .timeout(const Duration(seconds: 90));
+    final data = _asMap(_decode(response), 'guest reply');
+    final message = data['message'];
+    final text = message is Map ? (message['content'] ?? '').toString() : '';
+    if (text.trim().isEmpty) {
+      throw MaxApiException('MAX returned an empty guest response.');
+    }
+    return text;
+  }
+
+  /// Whether this MAX account may use Max Code. Mirrors max-code-mode.js:
+  /// `maxOneIncluded` or an active/cancelling/past-due Max Code subscription.
+  /// Any failure means "not verified", so Max Code stays locked.
+  Future<bool> hasMaxCodeAccess() async {
+    Future<http.Response> fetch(String token) => _client.get(
+          AppConfig.authApiUri('subscriptions/max-code/catalog'),
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ).timeout(const Duration(seconds: 20));
+
+    var token = await _auth.requireAccessToken();
+    var response = await fetch(token);
+    if (response.statusCode == 401) {
+      token = await _auth.refreshAfterUnauthorized(token);
+      response = await fetch(token);
+    }
+    final data = _asMap(_decode(response), 'Max Code catalog');
+    final subscription = data['activeSubscription'];
+    final status = subscription is Map
+        ? (subscription['status'] ?? '').toString().toUpperCase()
+        : '';
+    return data['maxOneIncluded'] == true ||
+        const ['ACTIVE', 'CANCEL_AT_PERIOD_END', 'PAST_DUE'].contains(status);
+  }
+
+  /// School memberships of the signed-in MAX account (`GET /schools`).
+  Future<List<Map<String, dynamic>>> schoolMemberships() async {
+    final data = await _request('GET', AppConfig.backendUri('schools'));
+    return _asMapList(data, 'memberships');
+  }
+
+  /// Verified school context for one school (`GET /schools/:id`).
+  Future<Map<String, dynamic>> schoolContext(String schoolId) async {
+    final data = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}'),
+    );
+    return _asMap(data, 'school context');
   }
 
   Future<Map<String, dynamic>> executeConfirmedAction(String id) async {

@@ -7,6 +7,7 @@ import 'package:max_ai/models/chat_message.dart';
 import 'package:max_ai/services/auth_service.dart';
 import 'package:max_ai/services/chat_response_service.dart';
 import 'package:max_ai/services/max_api.dart';
+import 'package:max_ai/widgets/chat_welcome_view.dart';
 
 void main() {
   group('Max AI application configuration', () {
@@ -125,6 +126,22 @@ void main() {
       expect(message.isUser, isTrue);
       expect(message.hasArtifact, isFalse);
       expect(message.attachments.single.name, 'notes.txt');
+    });
+  });
+
+  group('Welcome screen parity with the web chat', () {
+    test('rotates the same six prompts as js/chat.js', () {
+      expect(
+        ChatWelcomeView.prompts.map((p) => p.label).toList(),
+        [
+          'surf the web',
+          'manage your smart home',
+          'code',
+          'learn something new',
+          'bring your ideas to life',
+          'Play a song',
+        ],
+      );
     });
   });
 }

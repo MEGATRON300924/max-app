@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -83,10 +84,23 @@ class MaxAuthService {
 
   MaxUser? user;
 
+  /// Bumped whenever the signed-in state may have changed so the UI can
+  /// switch between the guest experience and the signed-in experience.
+  final ValueNotifier<int> changes = ValueNotifier<int>(0);
+  void _notifyChanged() => changes.value++;
+
   String? get accessToken => _accessToken;
   bool get isSignedIn => _accessToken != null && user != null;
 
   Future<void> initialize() async {
+    try {
+      await _initializeInternal();
+    } finally {
+      _notifyChanged();
+    }
+  }
+
+  Future<void> _initializeInternal() async {
     try {
       _accessToken = await _storage.read(key: _accessTokenKey);
       _refreshToken = await _storage.read(key: _refreshTokenKey);
@@ -143,6 +157,14 @@ class MaxAuthService {
   }
 
   Future<void> signIn() async {
+    try {
+      await _signInInternal();
+    } finally {
+      _notifyChanged();
+    }
+  }
+
+  Future<void> _signInInternal() async {
     if (AppConfig.clientId.isEmpty) {
       throw Exception('The Max AI Android OAuth client ID is not configured.');
     }
@@ -341,6 +363,14 @@ class MaxAuthService {
   }
 
   Future<void> signOut() async {
+    try {
+      await _signOutInternal();
+    } finally {
+      _notifyChanged();
+    }
+  }
+
+  Future<void> _signOutInternal() async {
     final refreshToken = _refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
       try {
@@ -365,6 +395,11 @@ class MaxAuthService {
   }
 
   Future<void> _clearSession() async {
+    await _clearSessionInternal();
+    _notifyChanged();
+  }
+
+  Future<void> _clearSessionInternal() async {
     _accessToken = null;
     _refreshToken = null;
     _accessTokenExpiresAt = null;

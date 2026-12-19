@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
+import '../screens/max_shell.dart';
 import '../services/auth_service.dart';
-import '../screens/settings_screen.dart';
 
+/// Sidebar of the web chat (`#sidebar`, 280px): brand, New chat, search,
+/// Tools / School, "Your chats", Settings and the account card.
 class ChatDrawer extends StatelessWidget {
   const ChatDrawer({
     super.key,
     required this.user,
+    required this.signedIn,
     required this.conversations,
     required this.currentConversationId,
     required this.searchController,
@@ -22,10 +26,12 @@ class ChatDrawer extends StatelessWidget {
     required this.onDeleteConversation,
     required this.onOpenWorkspace,
     required this.onOpenSettings,
+    required this.onSignIn,
     required this.onSignOut,
   });
 
   final MaxUser? user;
+  final bool signedIn;
   final List<Map<String, dynamic>> conversations;
   final String? currentConversationId;
   final TextEditingController searchController;
@@ -41,7 +47,10 @@ class ChatDrawer extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onDeleteConversation;
   final ValueChanged<String> onOpenWorkspace;
   final VoidCallback onOpenSettings;
+  final VoidCallback onSignIn;
   final Future<void> Function() onSignOut;
+
+  static const _muted = Color(0xFF737373);
 
   @override
   Widget build(BuildContext context) {
@@ -51,76 +60,59 @@ class ChatDrawer extends StatelessWidget {
     }).toList();
 
     return Drawer(
-      backgroundColor: const Color(0xFF101014),
+      width: 280,
+      backgroundColor: Colors.black,
+      shape: const RoundedRectangleBorder(),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Brand
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    backgroundColor: Color(0xFF2563EB),
-                    child: Icon(Icons.auto_awesome),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset('assets/favicon2.png', width: 28, height: 28),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'MAX AI',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          user?.name ?? 'MAX Account',
-                          style: const TextStyle(
-                            color: Colors.white60,
-                            fontSize: 12,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'MAX AI',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
             ),
-            const Divider(color: Color(0xFF29292F)),
-            _nav(context, Icons.add, 'New chat', onNewChat),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'YOUR CHATS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        letterSpacing: 1.2,
-                        color: Colors.white38,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Export current conversation',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: canExport ? onExportConversation : null,
-                    icon: const Icon(Icons.ios_share, size: 17),
-                  ),
-                ],
-              ),
+            // New chat
+            _row(
+              context,
+              label: 'New chat',
+              leading: const Icon(Icons.add, size: 22, color: Color(0xFFF5F5F5)),
+              onTap: onNewChat,
+              trailing: canExport
+                  ? IconButton(
+                      tooltip: 'Share chat',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.more_horiz, size: 18, color: _muted),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onExportConversation();
+                      },
+                    )
+                  : null,
             ),
+            // Search
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               child: TextField(
                 controller: searchController,
                 onChanged: onSearchChanged,
+                style: const TextStyle(fontSize: 14),
                 decoration: InputDecoration(
-                  hintText: 'Search conversations',
-                  prefixIcon: const Icon(Icons.search, size: 18),
+                  hintText: 'Search chats',
+                  hintStyle: const TextStyle(color: Color(0xFF858585), fontSize: 14),
+                  prefixIcon: const Icon(Icons.search, size: 19, color: Color(0xFF858585)),
                   suffixIcon: searchQuery.isEmpty
                       ? null
                       : IconButton(
@@ -129,138 +121,255 @@ class ChatDrawer extends StatelessWidget {
                         ),
                   isDense: true,
                   filled: true,
-                  fillColor: const Color(0xFF1A1A20),
+                  fillColor: const Color(0x12FFFFFF),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,
                   ),
                 ),
               ),
             ),
+            _row(
+              context,
+              label: 'Tools',
+              leading: SvgPicture.asset('assets/icons/tools-icon.svg', width: 20, height: 20),
+              onTap: () => onOpenWorkspace('tools'),
+            ),
+            if (signedIn) ...[
+              _row(
+                context,
+                label: 'School',
+                leading: const Icon(Icons.school_outlined, size: 21, color: Color(0xFFF5F5F5)),
+                onTap: () => MaxNav.tab.value = MaxTab.school,
+              ),
+              _row(
+                context,
+                label: 'MAX Home',
+                leading: const Icon(Icons.home_outlined, size: 21, color: Color(0xFFF5F5F5)),
+                onTap: () => onOpenWorkspace('home'),
+              ),
+              _row(
+                context,
+                label: 'Memory',
+                leading: const Icon(Icons.memory_outlined, size: 21, color: Color(0xFFF5F5F5)),
+                onTap: () => onOpenWorkspace('memory'),
+              ),
+              _row(
+                context,
+                label: 'Images',
+                leading: const Icon(Icons.image_outlined, size: 21, color: Color(0xFFF5F5F5)),
+                onTap: () => onOpenWorkspace('images'),
+              ),
+              if (user?.betaTesterApproved == true && betaFeatures)
+                _row(
+                  context,
+                  label: 'Beta Tester Tools',
+                  leading: const Icon(Icons.science_outlined, size: 21, color: Color(0xFFF5F5F5)),
+                  onTap: () => onOpenWorkspace('beta-tools'),
+                ),
+            ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
+              child: Text(
+                'Your chats',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted),
+              ),
+            ),
             Expanded(
-              child: filtered.isEmpty
-                  ? const Center(
+              child: !signedIn
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(22, 6, 22, 0),
                       child: Text(
-                        'No conversations found',
-                        style: TextStyle(color: Colors.white38, fontSize: 12),
+                        'Guest chats are temporary. Sign up to save your conversations.',
+                        style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 13.5, height: 1.45),
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(top: 6),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        final id = (item['id'] ?? '').toString();
-                        return ListTile(
-                          dense: true,
-                          leading: const Icon(
-                            Icons.chat_bubble_outline,
-                            size: 18,
-                            color: Colors.white54,
+                  : filtered.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.fromLTRB(22, 6, 22, 0),
+                          child: Text(
+                            'No conversations found',
+                            style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 13),
                           ),
-                          title: Text(
-                            (item['title'] ?? 'New chat').toString(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          selected: id == currentConversationId,
-                          onTap: () {
-                            Navigator.pop(context);
-                            onSelectConversation(id);
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            final item = filtered[index];
+                            final id = (item['id'] ?? '').toString();
+                            final selected = id == currentConversationId;
+                            return Material(
+                              color: selected ? const Color(0xFF141414) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onSelectConversation(id);
+                                },
+                                child: SizedBox(
+                                  height: 40,
+                                  child: Row(
+                                    children: [
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          (item['title'] ?? 'New chat').toString(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      PopupMenuButton<String>(
+                                        padding: EdgeInsets.zero,
+                                        iconSize: 18,
+                                        color: const Color(0xFF141414),
+                                        icon: const Icon(Icons.more_horiz, size: 18, color: _muted),
+                                        onSelected: (action) {
+                                          if (action == 'rename') onRenameConversation(item);
+                                          if (action == 'delete') onDeleteConversation(item);
+                                        },
+                                        itemBuilder: (_) => const [
+                                          PopupMenuItem(value: 'rename', child: Text('Rename')),
+                                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
                           },
-                          trailing: PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_horiz, size: 18),
-                            onSelected: (action) {
-                              if (action == 'rename') {
-                                onRenameConversation(item);
-                              }
-                              if (action == 'delete') {
-                                onDeleteConversation(item);
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'rename',
-                                child: Text('Rename'),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                        ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
-              child: Text(
-                'WORKSPACE',
-                style: TextStyle(
-                  fontSize: 10,
-                  letterSpacing: 1.2,
-                  color: Colors.white38,
-                  fontWeight: FontWeight.w700,
+            const Divider(height: 1, color: Color(0xFF1F1F1F), indent: 8, endIndent: 8),
+            _row(
+              context,
+              label: 'Settings',
+              leading: SvgPicture.asset(
+                'assets/icons/settings.svg',
+                width: 20,
+                height: 20,
+                colorFilter: const ColorFilter.mode(Color(0xFFF5F5F5), BlendMode.srcIn),
+              ),
+              onTap: onOpenSettings,
+            ),
+            // Account card
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (!signedIn) onSignIn();
+                },
+                child: SizedBox(
+                  height: 54,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(0xFFF3F5F8),
+                        ),
+                        child: ClipOval(
+                          child: signedIn && (user?.picture ?? '').isNotEmpty
+                              ? Image.network(
+                                  user!.picture!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      Image.asset('assets/favicon2.png', fit: BoxFit.cover),
+                                )
+                              : Image.asset('assets/favicon2.png', fit: BoxFit.cover),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              signedIn ? (user?.name ?? 'MAX Account') : 'Sign in to MAX',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              signedIn ? (user?.email ?? '') : 'Continue with MAX Auth',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFFA3A3A3)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (signedIn)
+                        PopupMenuButton<String>(
+                          color: const Color(0xFF141414),
+                          icon: const Icon(Icons.more_horiz, size: 18, color: _muted),
+                          onSelected: (value) {
+                            if (value == 'signout') {
+                              Navigator.pop(context);
+                              onSignOut();
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'signout', child: Text('Sign out')),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            _nav(
-              context,
-              Icons.extension_outlined,
-              'Tools & Connectors',
-              () => onOpenWorkspace('tools'),
-            ),
-            _nav(
-              context,
-              Icons.home_outlined,
-              'MAX Home',
-              () => onOpenWorkspace('home'),
-            ),
-            _nav(
-              context,
-              Icons.memory_outlined,
-              'Memory',
-              () => onOpenWorkspace('memory'),
-            ),
-            _nav(
-              context,
-              Icons.image_outlined,
-              'Images',
-              () => onOpenWorkspace('images'),
-            ),
-            if (user?.betaTesterApproved == true && betaFeatures)
-              _nav(
-                context,
-                Icons.science_outlined,
-                'Beta Tester Tools',
-                () => onOpenWorkspace('beta-tools'),
-              ),
-            const Spacer(),
-            _nav(context, Icons.tune, 'Settings', onOpenSettings),
-            _nav(context, Icons.logout, 'Sign out', onSignOut),
-            const SizedBox(height: 12),
           ],
         ),
       ),
     );
   }
 
-  Widget _nav(
-    BuildContext context,
-    IconData icon,
-    String label,
-    VoidCallback onTap,
-  ) {
-    return ListTile(
-      dense: true,
-      leading: Icon(icon, size: 19, color: Colors.white70),
-      title: Text(label, style: const TextStyle(fontSize: 13)),
-      onTap: () {
-        if (label != 'Sign out') Navigator.pop(context);
-        onTap();
-      },
+  Widget _row(
+    BuildContext context, {
+    required String label,
+    required Widget leading,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          Navigator.pop(context);
+          onTap();
+        },
+        child: SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              const SizedBox(width: 10),
+              SizedBox(width: 24, child: Center(child: leading)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -387,7 +387,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF17171B),
+        color: const Color(0xFF141414),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFF34343C)),
       ),

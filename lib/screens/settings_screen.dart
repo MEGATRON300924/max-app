@@ -269,7 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _readOnlyField('Time zone', _timezone),
                     _notice(_profileError),
                     const Text(
-                      'Profile editing isn't available in this app yet. You can update your details in the MAX Auth dashboard.',
+                      "Profile editing isn't available in this app yet. You can update your details in the MAX Auth dashboard.",
                       style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                     ),
                     Align(

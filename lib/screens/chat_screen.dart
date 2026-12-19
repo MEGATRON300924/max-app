@@ -1,6 +1,12 @@
 import 'dart:typed_data';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../widgets/max_orb.dart';
+import '../widgets/max_top_bar.dart';
+import '../widgets/max_composer.dart';
+import '../services/welcome_prompts.dart';
+import 'plans_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
@@ -20,7 +26,7 @@ import 'settings_screen.dart';
 import 'workspace_screen.dart';
 
 class ChatScreen extends StatefulWidget{
-  const ChatScreen({super.key,required this.onSignOut});final Future<void> Function() onSignOut;
+  const ChatScreen({super.key,required this.onSignOut,this.codeMode=false});final Future<void> Function() onSignOut;final bool codeMode;
   @override State<ChatScreen> createState()=>_ChatScreenState();
 }
 class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateMixin{
@@ -35,9 +41,21 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   bool _listening=false;
   int _taskElapsedSeconds=0;
   Timer? _taskTimer;
+  final _scaffoldKey=GlobalKey<ScaffoldState>();
+  String? _guestToken;DateTime? _guestExpires;bool _authBusy=false;
+  List<WelcomePrompt> _extraPrompts=[];
+  bool get _guest=>!MaxAuthService.instance.isSignedIn;
+  List<WelcomePrompt> get _allPrompts=>[..._extraPrompts,...ChatWelcomeView.prompts];
   final List<ChatMessage> _messages=[];final List<PlatformFile> _attachments=[];List<Map<String,dynamic>> _conversations=[];String? _conversationId;bool _loading=true,_sending=false,_betaFeatures=false,_temporaryConversation=false;String? _error;
-  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:9))..repeat();_welcomeTimer=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&_messages.isEmpty)setState(()=>_welcomeIndex=(_welcomeIndex+1)%ChatWelcomeView.promptCount);});_initializeChat();}
+  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:9))..repeat();_welcomeTimer=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&_messages.isEmpty)setState(()=>_welcomeIndex=(_welcomeIndex+1)%_allPrompts.length);});_initializeChat();}
   Future<void> _initializeChat() async {
+    if (_guest) {
+      // Guest chat is temporary and never touches saved conversations.
+      _conversations = [];
+      _conversationId = null;
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = true);
     _betaFeatures = await MaxPreferences.getBool('betaFeatures', fallback: false);
 
@@ -59,6 +77,12 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
     try {
       _conversations = await _api.conversations();
+      unawaited(_loadWelcomeContext());
+      if (widget.codeMode) {
+        // Max Code always opens on a fresh coding chat.
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
       if (_conversations.isNotEmpty) {
         await _selectConversation(
           (_conversations.first['id'] ?? '').toString(),
@@ -71,7 +95,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
     await _newChat();
   }
 
-  Future<void> _refreshConversations()async{if(!(await MaxPreferences.getBool('conversationHistory',fallback:true))){_conversations=[];return;}try{_conversations=await _api.conversations();if(mounted)setState((){});}catch(_){} }
+  Future<void> _refreshConversations()async{if(_guest)return;if(!(await MaxPreferences.getBool('conversationHistory',fallback:true))){_conversations=[];return;}try{_conversations=await _api.conversations();if(mounted)setState((){});}catch(_){} }
   Future<void> _selectConversation(String id)async{
     if(id.isEmpty||_sending)return;
     setState(()=>_loading=true);
@@ -166,6 +190,14 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
   Future<void> _newChat() async {
     if (_sending) return;
+    if (_guest) {
+      setState(() {
+        _messages.clear();
+        _attachments.clear();
+        _error = null;
+      });
+      return;
+    }
     setState(() => _loading = true);
 
     if (_temporaryConversation) {
@@ -351,6 +383,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   Future<void> _send() async {
     final typed = _input.text.trim();
     if ((typed.isEmpty && _attachments.isEmpty) || _sending) return;
+    if (_guest) {
+      await _sendAsGuest(typed);
+      return;
+    }
     final selectedAttachments = List<PlatformFile>.from(_attachments);
 
     final saveHistory =
@@ -456,6 +492,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         attachments: selectedAttachments,
         history: history,
         persistAttachments: saveHistory,
+        codingMode: widget.codeMode,
         onTextUpdate: (text) {
           answer.text = text;
           if (mounted) setState(() {});
@@ -617,6 +654,110 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if(mounted)setState(()=>_error='MAX could not cancel that action. ${e.toString().replaceFirst('Exception: ','')}');
     }
   }
+  Future<String> _ensureGuestSession({bool forceNew=false})async{
+    final expires=_guestExpires;
+    if(!forceNew&&_guestToken!=null&&expires!=null&&expires.isAfter(DateTime.now().add(const Duration(seconds:30))))return _guestToken!;
+    final session=await _api.createGuestSession();
+    final token=(session['token']??'').toString();
+    if(token.isEmpty)throw MaxApiException('MAX could not start a guest session.');
+    _guestToken=token;
+    _guestExpires=DateTime.tryParse((session['expiresAt']??'').toString())?.toLocal()??DateTime.now().add(const Duration(minutes:20));
+    return token;
+  }
+  /// Guest message sent straight to MAX Backend (no account, not saved).
+  Future<void> _sendAsGuest(String typed)async{
+    if(typed.isEmpty){
+      if(mounted)setState(()=>_error='Log in to attach files.');
+      return;
+    }
+    final turns=<Map<String,String>>[
+      ..._messages.where((m)=>m.text.trim().isNotEmpty).toList().reversed.take(30).toList().reversed.map((m)=>{'role':m.isUser?'user':'model','content':m.text.length>12000?m.text.substring(0,12000):m.text}),
+      {'role':'user','content':typed.length>12000?typed.substring(0,12000):typed},
+    ];
+    final answer=ChatMessage('assistant','',id:_uuid.v4());
+    setState((){
+      _messages..add(ChatMessage('user',typed,id:_uuid.v4()))..add(answer);
+      _attachments.clear();
+      _input.clear();
+      _sending=true;
+      _error=null;
+      _taskElapsedSeconds=0;
+    });
+    _taskTimer?.cancel();
+    _taskTimer=Timer.periodic(const Duration(seconds:1),(_){if(mounted&&_sending)setState(()=>_taskElapsedSeconds++);});
+    _toBottom();
+    try{
+      String reply;
+      try{
+        reply=await _api.sendGuestMessage(await _ensureGuestSession(),turns);
+      }on MaxApiException catch(e){
+        if(e.statusCode==401||e.statusCode==403){
+          reply=await _api.sendGuestMessage(await _ensureGuestSession(forceNew:true),turns);
+        }else{rethrow;}
+      }
+      answer.text=reply;
+    }catch(error){
+      _messages.remove(answer);
+      if(mounted)setState(()=>_error=error is MaxApiException?error.message:'MAX guest chat could not be reached. Check your connection and try again.');
+    }finally{
+      _taskTimer?.cancel();
+      if(mounted)setState(()=>_sending=false);
+      _toBottom();
+    }
+  }
+  Future<void> _startAuth()async{
+    if(_authBusy)return;
+    setState(()=>_authBusy=true);
+    try{
+      await MaxAuthService.instance.signIn();
+      await MaxUiPreferences.load();
+    }catch(error){
+      if(mounted)setState(()=>_error=error.toString().replaceFirst('Exception: ',''));
+    }finally{
+      if(mounted)setState(()=>_authBusy=false);
+    }
+  }
+  /// Role prompts for the active school plus a "continue where you left off"
+  /// suggestion, both in front of the general prompts (like the web chat).
+  Future<void> _loadWelcomeContext()async{
+    if(_guest||widget.codeMode)return;
+    final extras=<WelcomePrompt>[];
+    try{
+      final memberships=await _api.schoolMemberships();
+      for(final item in memberships){
+        final school=item['school'];
+        final id=school is Map?(school['id']??'').toString():'';
+        if(id.isEmpty)continue;
+        final verified=await _api.schoolContext(id);
+        final membership=verified['membership'];
+        if(membership is Map&&membership['status']=='ACTIVE'){
+          extras.addAll(organisationRolePrompts[(membership['role']??'').toString()]??const <WelcomePrompt>[]);
+          break;
+        }
+      }
+    }catch(_){/* school prompts are optional */}
+    try{
+      final personal=await loadPersonalizedPrompt(_api,_conversations,_conversationId);
+      if(personal!=null)extras.add(personal);
+    }catch(_){/* personalised prompt is optional */}
+    if(mounted&&extras.isNotEmpty)setState((){_extraPrompts=extras;_welcomeIndex=0;});
+  }
+  void _openPlans()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PlansScreen()));
+  void _openSettings()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen())).then((_)=>_handleSettingsReturned());
+  Widget _guestAuthButtons()=>Padding(
+    padding:const EdgeInsets.fromLTRB(10,0,10,12),
+    child:Row(children:[
+      Expanded(child:SizedBox(height:50,child:FilledButton(
+        onPressed:_authBusy?null:_startAuth,
+        style:FilledButton.styleFrom(backgroundColor:const Color(0xFF2563EB),foregroundColor:Colors.white,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w700)),
+        child:_authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('Log in')))),
+      const SizedBox(width:10),
+      Expanded(child:SizedBox(height:50,child:FilledButton(
+        onPressed:_authBusy?null:_startAuth,
+        style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:const Color(0xFF0B1020),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w700)),
+        child:const Text('Sign up')))),
+    ]),
+  );
   void _toBottom()=>WidgetsBinding.instance.addPostFrameCallback((_){if(_scroll.hasClients)_scroll.animateTo(_scroll.position.maxScrollExtent,duration:const Duration(milliseconds:180),curve:Curves.easeOut);});
   @override
   void didChangeDependencies() {
@@ -630,57 +771,68 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
 
   @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();_conversationSearch.dispose();super.dispose();}
   @override Widget build(BuildContext context){
+    final signedIn=!_guest;
+    final user=MaxAuthService.instance.user;
     return Scaffold(
-      appBar:AppBar(leading:Builder(builder:(c)=>IconButton(onPressed:()=>Scaffold.of(c).openDrawer(),icon:const Icon(Icons.menu))),centerTitle:true,
-        title:Row(mainAxisSize:MainAxisSize.min,children:[_animatedOrb(25),const SizedBox(width:8),const Text('MAX AI',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16))]),
-        actions:[IconButton(onPressed:_newChat,tooltip:'New chat',icon:const Icon(Icons.add_comment_outlined))]),
-      drawer: ChatDrawer(
-        user: MaxAuthService.instance.user,
-        conversations: _conversations,
-        currentConversationId: _conversationId,
-        searchController: _conversationSearch,
-        searchQuery: _conversationQuery,
-        betaFeatures: _betaFeatures,
-        canExport: _messages.isNotEmpty,
-        onSearchChanged: (value) => setState(
-          () => _conversationQuery = value.trim().toLowerCase(),
-        ),
-        onClearSearch: () {
-          _conversationSearch.clear();
-          setState(() => _conversationQuery = '');
-        },
-        onNewChat: _newChat,
-        onExportConversation: _exportConversation,
-        onSelectConversation: _selectConversation,
-        onRenameConversation: _renameConversation,
-        onDeleteConversation: _deleteConversation,
-        onOpenWorkspace: (section) => _workspace(context, section),
-        onOpenSettings: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SettingsScreen()),
-          ).then((_) => _handleSettingsReturned());
-        },
-        onSignOut: _signOut,
+      key:_scaffoldKey,
+      backgroundColor:Colors.black,
+      drawer:ChatDrawer(
+        user:user,
+        signedIn:signedIn,
+        conversations:_conversations,
+        currentConversationId:_conversationId,
+        searchController:_conversationSearch,
+        searchQuery:_conversationQuery,
+        betaFeatures:_betaFeatures,
+        canExport:_messages.isNotEmpty,
+        onSearchChanged:(value)=>setState(()=>_conversationQuery=value.trim().toLowerCase()),
+        onClearSearch:(){_conversationSearch.clear();setState(()=>_conversationQuery='');},
+        onNewChat:_newChat,
+        onExportConversation:_exportConversation,
+        onSelectConversation:_selectConversation,
+        onRenameConversation:_renameConversation,
+        onDeleteConversation:_deleteConversation,
+        onOpenWorkspace:(section)=>_workspace(context,section),
+        onOpenSettings:_openSettings,
+        onSignIn:_startAuth,
+        onSignOut:_signOut,
       ),
-      body:Column(children:[
-        Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_messages.isEmpty
-          ?_welcomeView()
-          :ListView.builder(controller:_scroll,padding:const EdgeInsets.fromLTRB(16,18,16,24),itemCount:_messages.length,itemBuilder:(c,i)=>_bubble(_messages[i]))),
-        if(_error!=null)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:5),child:Text(_error!,style:const TextStyle(color:Color(0xFFFCA5A5),fontSize:12))),
-        if(_attachments.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(14,6,14,0),child:Wrap(spacing:6,runSpacing:4,children:_attachments.map((f)=>InputChip(label:Text(f.name,overflow:TextOverflow.ellipsis),onDeleted:_sending?null:()=>setState(()=>_attachments.remove(f)))).toList())),
-        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Container(decoration:BoxDecoration(color:const Color(0xFF17171B),borderRadius:BorderRadius.circular(24),border:Border.all(color:const Color(0xFF303038))),child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-          IconButton(onPressed:_sending?null:_pickFiles,tooltip:'Attach files',icon:const Icon(Icons.attach_file,color:Colors.white70)),Expanded(child:TextField(controller:_input,minLines:1,maxLines:6,textCapitalization:TextCapitalization.sentences,onSubmitted:(_)=>_send(),decoration:const InputDecoration(hintText:'Message MAX…',filled:false,border:InputBorder.none))),
-          IconButton(onPressed:_sending?null:_toggleVoiceInput,tooltip:_listening?'Stop voice input':'Voice input',icon:Icon(_listening?Icons.mic:Icons.mic_none,color:_listening?const Color(0xFF60A5FA):Colors.white70)),
-          Padding(padding:const EdgeInsets.all(7),child:IconButton.filled(onPressed:_sending||_loading?null:_send,icon:Icon(_sending?Icons.hourglass_top:Icons.arrow_upward),style:IconButton.styleFrom(backgroundColor:const Color(0xFF2563EB))))
-        ])))),
-        const Padding(padding:EdgeInsets.only(bottom:8),child:Text('MAX can make mistakes. Check important information.',style:TextStyle(color:Colors.white30,fontSize:10))),
-      ]),
+      body:SafeArea(
+        bottom:false,
+        child:Column(children:[
+          MaxTopBar(
+            title:widget.codeMode?'MAX Code':'MAX AI',
+            onMenu:()=>_scaffoldKey.currentState?.openDrawer(),
+            onUpgrade:_openPlans,
+            onShare:_exportConversation,
+            canShare:_messages.isNotEmpty&&signedIn,
+            onProfile:signedIn?_openSettings:_startAuth,
+            avatarUrl:signedIn?user?.picture:null,
+          ),
+          Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_messages.isEmpty
+            ?_welcomeView()
+            :ListView.builder(controller:_scroll,padding:const EdgeInsets.fromLTRB(16,14,16,16),itemCount:_messages.length,itemBuilder:(c,i)=>_bubble(_messages[i]))),
+          if(_error!=null)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:5),child:Text(_error!,style:const TextStyle(color:Color(0xFFFCA5A5),fontSize:12))),
+          MaxComposer(
+            controller:_input,
+            attachments:_attachments,
+            sending:_sending,
+            loading:_loading,
+            listening:_listening,
+            onSend:_send,
+            onAttach:signedIn?_pickFiles:()=>setState(()=>_error='Log in to attach files.'),
+            onVoice:_toggleVoiceInput,
+            onRemoveAttachment:(f)=>setState(()=>_attachments.remove(f)),
+          ),
+          if(!signedIn)_guestAuthButtons(),
+        ]),
+      ),
     );
   }
   Widget _welcomeView() => ChatWelcomeView(
         animation: _orbController,
         promptIndex: _welcomeIndex,
+        activePrompts: _allPrompts,
         onPromptSelected: _setPrompt,
       );
 
