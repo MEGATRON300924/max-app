@@ -31,14 +31,16 @@ def fail(message: str) -> None:
 def main() -> None:
     query = urlencode(
         {
-            "clientId": CLIENT_ID,
-            "redirectUri": REDIRECT_URI,
-            "scopes": " ".join(REQUESTED_SCOPES),
+            "client_id": CLIENT_ID,
+            "redirect_uri": REDIRECT_URI,
+            "scope": " ".join(REQUESTED_SCOPES),
         }
     )
     try:
         with urlopen(f"{TEST_ENDPOINT}?{query}", timeout=20) as response:
             result = json.loads(response.read().decode("utf-8"))
+        if isinstance(result, dict) and isinstance(result.get("data"), dict):
+            result = result["data"]
     except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
         fail(f"Could not verify the registered client: {error}")
 
