@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - feat/flutter-max-chat-mobile-parity
+      - flutter-web-parity
+      - main
   pull_request:
     branches:
       - feat/flutter-max-chat-mobile-parity
+      - flutter-web-parity
+      - main
   workflow_dispatch:
 
 permissions:
@@ -17,6 +21,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  oauth-client-validation:
+    name: Validate MAX Auth Android OAuth client
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify registered public client, redirect URI and scopes
+        run: python tool/validate_oauth_client.py
+
   flutter-quality:
     name: Dart format, analyze and tests
     runs-on: ubuntu-latest
@@ -39,6 +52,7 @@ jobs:
 
   android-debug:
     name: Build Android debug APK
+    needs: oauth-client-validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
