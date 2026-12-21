@@ -1,3 +1,52 @@
+# MAX AI Mobile — Flutter Implementation Plan
+
+> **Current architecture decision (2026-12-21):** The requested MAX AI mobile deliverable is Flutter. The previous React Native migration notes below are historical and do not override this decision. Active work is on `feat/flutter-max-chat-mobile-parity`, based on the existing `flutter-web-parity` implementation. Do not continue adding product UI to `mobile/` React Native for this deliverable.
+
+## Current Flutter priorities
+
+1. **Front-end parity (in progress)**
+   - Match the signed-out MAX Chat mobile screen: exact black layout, top bar, original animated MAX orb, ecosystem branding, rotating prompt and SVG icon, composer, Log in / Sign up buttons and guest bottom navigation.
+   - Match the authenticated screen and sidebar against the live MAX Chat reference.
+   - Authenticated navigation: Home, conditional MAX AI for Schools, MAX Code using the canonical `code.svg`, and Settings.
+   - Guest navigation remains separate: Home, New chat and History.
+   - Copy canonical assets from the read-only MAX Chat repository into this app; do not approximate them when originals exist.
+2. **Authentication and entitlements**
+   - Keep MAX Auth Authorization Code + PKCE and secure token storage.
+   - Public client ID: `max_client_MK-upBUW5g5FTqiI`.
+   - Flutter redirect URI currently configured: `ng.name.maxai.maxchat:/oauthredirect`; verify registration before calling sign-in production-ready.
+   - Show Schools only after MAX Auth/backend confirms an eligible school plan or organisation membership. Fail closed when entitlement is missing or unverified.
+   - Preserve existing Max Code subscription verification.
+3. **MAX Backend integration**
+   - Reuse existing conversation, profile, subscription, streaming and attachment APIs.
+   - No duplicate identity or AI backend.
+4. **Settings and profile**
+   - Reproduce web settings and connect each control to its existing preference/API.
+5. **Quality gates**
+   - Dart format, Flutter analyze, Flutter tests and Android debug APK CI.
+   - Device screenshot comparison for guest/authenticated screens and sidebar.
+   - Do not mark visual parity complete from source inspection alone.
+
+## Work completed in this Flutter parity branch
+
+- Restored guest-first app entry using the existing Flutter shell.
+- Added guest bottom navigation controls (Home, New chat, History).
+- Changed authenticated navigation to Home, conditional Schools, MAX Code and Settings.
+- Added fail-closed MAX Auth school entitlement claims to the user model and hid the Schools sidebar entry unless an explicit claim is present.
+- Added Flutter format/analyze/test and Android debug APK workflow.
+- Rewrote README to document Flutter as the active mobile deliverable.
+
+## Known limitations / next work
+
+- Confirm the exact school entitlement payload from MAX Auth / MAX Backend before enabling the Schools tab for real accounts.
+- Verify canonical School/building icon and plan badge assets before use.
+- Compare the original orb video and prompt SVGs to MAX Chat's canonical files; preserve their animation and timing.
+- Guest chat currently uses the Flutter implementation's existing guest-token path; verify its backend behavior and persistence rules.
+- The current Schools screen is only a shell and needs the actual assignments/dashboard experience later.
+- Run CI and fix any failures before merging.
+- The previous React Native plan below is retained as historical context only.
+
+---
+
 # MAX AI React Native Migration Plan
 
 Last updated: 2026-11-22

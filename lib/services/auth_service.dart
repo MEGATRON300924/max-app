@@ -32,6 +32,7 @@ class MaxUser {
     required this.email,
     this.picture,
     this.betaTesterApproved = false,
+    this.schoolAccess = false,
   });
 
   final String id;
@@ -39,6 +40,7 @@ class MaxUser {
   final String email;
   final String? picture;
   final bool betaTesterApproved;
+  final bool schoolAccess;
 
   factory MaxUser.fromJson(Map<String, dynamic> json) {
     return MaxUser(
@@ -55,6 +57,13 @@ class MaxUser {
       betaTesterApproved: json['betaTesterApproved'] == true ||
           json['beta_tester_approved'] == true ||
           json['betaStatus'] == 'approved',
+      // Fail closed: only explicit MAX Auth entitlement claims enable Schools.
+      schoolAccess: json['schoolAccess'] == true ||
+          json['school_access'] == true ||
+          json['isSchoolMember'] == true ||
+          json['is_school_member'] == true ||
+          json['schoolPlanActive'] == true ||
+          json['school_plan_active'] == true,
     );
   }
 }

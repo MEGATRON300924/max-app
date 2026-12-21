@@ -1,0 +1,82 @@
+name: MAX AI Flutter Android CI
+
+on:
+  push:
+    branches:
+      - feat/flutter-max-chat-mobile-parity
+  pull_request:
+    branches:
+      - feat/flutter-max-chat-mobile-parity
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: max-ai-flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-quality:
+    name: Dart format, analyze and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Format Dart sources
+        run: dart format lib test
+      - name: Analyze
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - name: Tests
+        run: flutter test
+
+  android-debug:
+    name: Build Android debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Generate missing Android platform scaffold
+        run: flutter create --platforms=android --org ng.name.maxai --project-name max_chat .
+      - name: Configure AppAuth redirect scheme
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text()
+          marker = "defaultConfig {"
+          replacement = marker + '\n        manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"'
+          if marker not in content:
+              raise SystemExit("Could not find defaultConfig in generated Android Gradle file")
+          if 'manifestPlaceholders["appAuthRedirectScheme"]' not in content:
+              content = content.replace(marker, replacement, 1)
+          path.write_text(content)
+          PY
+      - name: Build APK
+        run: flutter build apk --debug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: max-ai-flutter-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
