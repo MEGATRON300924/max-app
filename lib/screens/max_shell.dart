@@ -125,11 +125,10 @@ class MaxBottomBar extends StatelessWidget {
                     colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
                   )),
               if (schoolVisible)
-                _item(MaxTab.school, 'MAX AI for Schools', (c) => SvgPicture.asset(
-                      'assets/icons/school.svg',
-                      width: 25,
-                      height: 25,
-                      colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
+                _item(MaxTab.school, 'MAX AI for Schools', (c) => Icon(
+                      Icons.school_outlined,
+                      size: 25,
+                      color: c,
                     )),
               _item(MaxTab.code, 'Max Code', (c) => SvgPicture.asset(
                     'assets/icons/code.svg',
