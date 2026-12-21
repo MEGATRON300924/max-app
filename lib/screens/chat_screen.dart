@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../widgets/max_orb.dart';
 import '../widgets/max_top_bar.dart';
 import '../widgets/max_composer.dart';
 import '../services/welcome_prompts.dart';
