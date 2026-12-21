@@ -6,11 +6,13 @@ import '../services/preferences_service.dart';
 import 'chat_screen.dart';
 import 'max_code_screen.dart';
 import 'school_screen.dart';
+import 'settings_screen.dart';
 
 abstract final class MaxTab {
   static const chat = 0;
-  static const code = 1;
-  static const school = 2;
+  static const school = 1;
+  static const code = 2;
+  static const settings = 3;
 }
 
 /// App-wide selected tab, so the drawer and other screens can switch tabs.
@@ -19,7 +21,7 @@ abstract final class MaxNav {
 }
 
 /// Signed-out users land directly in the guest chat (no welcome gate).
-/// Signed-in users also get the three bottom buttons: Chat, Max Code, School.
+/// Signed-in users get Home, conditional Schools, Max Code and Settings.
 class MaxShell extends StatefulWidget {
   const MaxShell({super.key});
 
@@ -49,6 +51,12 @@ class _MaxShellState extends State<MaxShell> {
           return ChatScreen(key: const ValueKey('guest-chat'), onSignOut: _signOut);
         }
         final userId = auth.user?.id ?? 'user';
+        final hasSchoolAccess = auth.user?.schoolAccess == true;
+        if (!hasSchoolAccess && MaxNav.tab.value == MaxTab.school) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (MaxNav.tab.value == MaxTab.school) MaxNav.tab.value = MaxTab.chat;
+          });
+        }
         return ValueListenableBuilder<int>(
           valueListenable: MaxNav.tab,
           builder: (context, tab, __) {
@@ -63,17 +71,21 @@ class _MaxShellState extends State<MaxShell> {
                   index: tab,
                   children: [
                     ChatScreen(key: ValueKey('chat-$userId'), onSignOut: _signOut),
+                    hasSchoolAccess && _visited.contains(MaxTab.school)
+                        ? const SchoolScreen()
+                        : const SizedBox.shrink(),
                     _visited.contains(MaxTab.code)
                         ? MaxCodeScreen(key: ValueKey('code-$userId'), onSignOut: _signOut)
                         : const SizedBox.shrink(),
-                    _visited.contains(MaxTab.school)
-                        ? const SchoolScreen()
+                    _visited.contains(MaxTab.settings)
+                        ? const SettingsScreen()
                         : const SizedBox.shrink(),
                   ],
                 ),
               ),
               bottomNavigationBar: MaxBottomBar(
                 selected: tab,
+                schoolVisible: hasSchoolAccess,
                 onSelected: (value) => MaxNav.tab.value = value,
               ),
             );
@@ -84,13 +96,14 @@ class _MaxShellState extends State<MaxShell> {
   }
 }
 
-/// Three-button bottom bar (Chat, Max Code, School) styled like the new
+/// Authenticated bottom bar (Home, optional Schools, Max Code, Settings) styled like the new
 /// Claude / ChatGPT mobile navigation: icon-only with a soft selected pill.
 class MaxBottomBar extends StatelessWidget {
-  const MaxBottomBar({super.key, required this.selected, required this.onSelected});
+  const MaxBottomBar({super.key, required this.selected, required this.onSelected, this.schoolVisible = false});
 
   final int selected;
   final ValueChanged<int> onSelected;
+  final bool schoolVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -105,23 +118,29 @@ class MaxBottomBar extends StatelessWidget {
           height: 62,
           child: Row(
             children: [
-              _item(MaxTab.chat, 'Chat', (c) => Icon(
-                    selected == MaxTab.chat
-                        ? Icons.chat_bubble_rounded
-                        : Icons.chat_bubble_outline_rounded,
-                    size: 24,
-                    color: c,
+              _item(MaxTab.chat, 'Home', (c) => SvgPicture.asset(
+                    'assets/icons/home.svg',
+                    width: 25,
+                    height: 25,
+                    colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
                   )),
+              if (schoolVisible)
+                _item(MaxTab.school, 'MAX AI for Schools', (c) => SvgPicture.asset(
+                      'assets/icons/school/school.svg',
+                      width: 25,
+                      height: 25,
+                      colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
+                    )),
               _item(MaxTab.code, 'Max Code', (c) => SvgPicture.asset(
                     'assets/icons/code.svg',
                     width: 25,
                     height: 25,
                     colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
                   )),
-              _item(MaxTab.school, 'School', (c) => SvgPicture.asset(
-                    'assets/icons/home.svg',
-                    width: 25,
-                    height: 25,
+              _item(MaxTab.settings, 'Settings', (c) => SvgPicture.asset(
+                    'assets/icons/settings.svg',
+                    width: 23,
+                    height: 23,
                     colorFilter: ColorFilter.mode(c, BlendMode.srcIn),
                   )),
             ],
