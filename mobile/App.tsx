@@ -498,18 +498,127 @@ function AppRoot(): React.JSX.Element {
   if (!user) {
     return (
       <SafeAreaProvider>
-        <SafeAreaView style={styles.welcome}>
-          <StatusBar barStyle="light-content"  />
-          <Image source={require('./assets/maxai-dark.png')} style={styles.brandMark} resizeMode="contain" />
-          <Text style={styles.brandTitle}>MAX AI</Text>
-          <Text style={styles.welcomeDescription}>
-            One connected ecosystem. A more useful way to get things done.
-          </Text>
-          <Pressable style={styles.primaryButton} onPress={signIn}>
-            <Text style={styles.primaryButtonText}>Continue with MAX Account</Text>
-          </Pressable>
-          {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
-          <Text style={styles.smallMuted}>Secure sign-in powered by MAX Auth</Text>
+        <SafeAreaView style={styles.app} edges={['top', 'left', 'right', 'bottom']}>
+          <StatusBar barStyle="light-content" backgroundColor="#000000" />
+          <View style={styles.guestHeader}>
+            <Pressable accessibilityLabel="Open menu" onPress={() => setDrawerOpen(true)} style={styles.guestHeaderSide}>
+              <UiIcon name="menu" size={25} color="#D9D9DE" />
+            </Pressable>
+            <View style={styles.guestHeaderBrand}>
+              <Image source={require('./assets/maxai-dark.png')} style={styles.guestHeaderLogo} resizeMode="contain" />
+              <Text style={styles.headerTitle}>MAX AI</Text>
+            </View>
+            <Pressable style={styles.guestUpgrade} onPress={signIn}>
+              <Text style={styles.guestUpgradeText}>Upgrade</Text>
+            </Pressable>
+            <Pressable accessibilityLabel="Share MAX AI" onPress={() => Share.share({message: 'Chat with MAX AI — https://chat.max-ai.name.ng'})} style={styles.guestHeaderSide}>
+              <UiIcon name="share" size={22} />
+            </Pressable>
+            <Pressable accessibilityLabel="MAX Account" onPress={signIn} style={styles.guestProfile}>
+              <Image source={require('./assets/maxai-dark.png')} style={styles.guestProfileImage} resizeMode="contain" />
+            </Pressable>
+          </View>
+
+          <KeyboardAvoidingView
+            style={styles.guestChatArea}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={styles.guestWelcome}>
+              {orbUnavailable
+                ? <Image source={require('./assets/maxai-dark.png')} style={styles.guestOrb} resizeMode="contain" />
+                : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.guestOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+              <Text style={styles.welcomeEyebrow}>
+                <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
+              </Text>
+              <Text style={styles.guestWelcomeTitle}>MAX AI is here to help you</Text>
+              <Pressable style={styles.rotatingPrompt} onPress={() => setDraft(PROMPTS[promptIndex].prompt)} accessibilityLabel={`Try this prompt: ${PROMPTS[promptIndex].label}`}>
+                <UiIcon name={PROMPTS[promptIndex].icon === 'spark' ? 'spark' : PROMPTS[promptIndex].icon === 'globe' ? 'globe' : PROMPTS[promptIndex].icon === 'home' ? 'home' : PROMPTS[promptIndex].icon === 'code' ? 'code' : PROMPTS[promptIndex].icon === 'learn' ? 'bulb' : 'music'} size={19} color="#9DBBFF" />
+                <Text style={styles.promptText}>{PROMPTS[promptIndex].label}</Text>
+                <View style={styles.promptCaret} />
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+
+          <View style={styles.guestComposerArea}>
+            <View style={styles.composer}>
+              <Pressable accessibilityLabel="Attach files" onPress={() => setAttachmentMenuOpen(true)} style={styles.composerIcon}>
+                <UiIcon name="folder" size={25} color="#D9D9DE" />
+              </Pressable>
+              <Pressable accessibilityLabel="Attach document" onPress={() => { void addDocuments(); }} style={styles.composerIcon}>
+                <UiIcon name="file" size={24} color="#D9D9DE" />
+              </Pressable>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Message MAX..."
+                placeholderTextColor="#85858D"
+                multiline
+                maxLength={10000}
+                style={styles.input}
+                textAlignVertical="center"
+              />
+              <Pressable accessibilityLabel="Voice input" style={styles.composerIcon} onPress={() => showToast('Voice input will be available after its native integration.')}>
+                <UiIcon name="mic" size={25} color="#25B7B7" />
+              </Pressable>
+              <Pressable accessibilityLabel="Send message" onPress={() => { if (draft.trim()) void signIn(); }} disabled={!draft.trim()} style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]}>
+                <UiIcon name="send" size={23} color="#F7F7F7" />
+              </Pressable>
+            </View>
+            <View style={styles.guestAuthActions}>
+              <Pressable style={styles.guestLoginButton} onPress={signIn} disabled={authLoading}>
+                <Text style={styles.guestLoginText}>Log in</Text>
+              </Pressable>
+              <Pressable style={styles.guestSignupButton} onPress={signIn} disabled={authLoading}>
+                <Text style={styles.guestSignupText}>Sign up</Text>
+              </Pressable>
+            </View>
+            {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
+          </View>
+
+          <View style={styles.guestBottomNav}>
+            <Pressable accessibilityLabel="Home" style={[styles.guestNavItem, styles.guestNavSelected]} onPress={startNewChat}>
+              <UiIcon name="home" size={27} color="#FFFFFF" />
+            </Pressable>
+            <Pressable accessibilityLabel="New chat" style={styles.guestNavItem} onPress={() => { setDraft(''); startNewChat(); }}>
+              <UiIcon name="plus" size={31} color="#E9E4E2" />
+            </Pressable>
+            <Pressable accessibilityLabel="Chat history" style={styles.guestNavItem} onPress={() => setDrawerOpen(true)}>
+              <UiIcon name="file" size={25} color="#E9E4E2" />
+            </Pressable>
+          </View>
+          <Modal visible={attachmentMenuOpen} transparent animationType="fade" onRequestClose={() => setAttachmentMenuOpen(false)}>
+            <Pressable style={styles.menuBackdrop} onPress={() => setAttachmentMenuOpen(false)}>
+              <View style={styles.attachmentMenu}>
+                <Text style={styles.menuHeading}>Add to your message</Text>
+                <Pressable style={styles.menuOption} onPress={() => { setAttachmentMenuOpen(false); void addImages(); }}>
+                  <UiIcon name="image" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Photos and images</Text>
+                </Pressable>
+                <Pressable style={styles.menuOption} onPress={() => { setAttachmentMenuOpen(false); void addDocuments(); }}>
+                  <UiIcon name="file" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Files and documents</Text>
+                </Pressable>
+                <Pressable style={styles.menuOption} onPress={() => { setAttachmentMenuOpen(false); void addPhoto(); }}>
+                  <UiIcon name="camera" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Take a photo</Text>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Modal>
+          <Modal visible={drawerOpen} animationType="fade" transparent onRequestClose={() => setDrawerOpen(false)}>
+            <View style={styles.modalBackdrop}>
+              <View style={styles.drawer}>
+                <View style={styles.drawerHeader}>
+                  <Text style={styles.drawerTitle}>MAX AI</Text>
+                  <Pressable onPress={() => setDrawerOpen(false)}><Text style={styles.closeText}>×</Text></Pressable>
+                </View>
+                <Text style={styles.emptyHistory}>Log in to sync and view your conversations.</Text>
+                <View style={styles.drawerFooter}>
+                  <Pressable style={styles.newChatButton} onPress={() => { setDrawerOpen(false); void signIn(); }}>
+                    <Text style={styles.newChatText}>Log in to MAX Account</Text>
+                  </Pressable>
+                </View>
+              </View>
+              <Pressable style={styles.modalDismiss} onPress={() => setDrawerOpen(false)} />
+            </View>
+          </Modal>
+          {toast ? <View style={styles.toast}><Text style={styles.toastText}>{toast}</Text></View> : null}
         </SafeAreaView>
       </SafeAreaProvider>
     );
@@ -933,6 +1042,27 @@ const markdownStyles = {
 const styles = StyleSheet.create({
   app: {flex: 1, backgroundColor: COLORS.background},
   centered: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', gap: 16},
+  guestHeader: {height: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#252525', backgroundColor: '#000000', gap: 5},
+  guestHeaderSide: {width: 34, height: 42, alignItems: 'center', justifyContent: 'center'},
+  guestHeaderBrand: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6},
+  guestHeaderLogo: {width: 22, height: 22},
+  guestUpgrade: {paddingHorizontal: 10, paddingVertical: 8},
+  guestUpgradeText: {fontSize: 14, fontWeight: '700', color: '#F3F3F5'},
+  guestProfile: {width: 36, height: 36, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden'},
+  guestProfileImage: {width: 31, height: 31},
+  guestChatArea: {flex: 1, justifyContent: 'center'},
+  guestWelcome: {alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, transform: [{translateY: -12}]},
+  guestOrb: {width: 190, height: 190, marginBottom: 22},
+  guestWelcomeTitle: {fontSize: 27, lineHeight: 34, fontWeight: '800', letterSpacing: -0.9, color: '#F4F4FA', textAlign: 'center', marginBottom: 20},
+  guestComposerArea: {paddingHorizontal: 16, paddingTop: 8, paddingBottom: 9, backgroundColor: '#000000'},
+  guestAuthActions: {flexDirection: 'row', gap: 12, marginTop: 15, paddingHorizontal: 2},
+  guestLoginButton: {flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#2563EB'},
+  guestLoginText: {fontSize: 16, fontWeight: '700', color: '#FFFFFF'},
+  guestSignupButton: {flex: 1, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF'},
+  guestSignupText: {fontSize: 16, fontWeight: '700', color: '#171717'},
+  guestBottomNav: {height: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: '#302522', paddingHorizontal: 24},
+  guestNavItem: {width: 64, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center'},
+  guestNavSelected: {backgroundColor: 'rgba(255,255,255,0.09)'},
   welcome: {flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32},
   brandMark: {width: 72, height: 72, marginBottom: 18},
   brandMarkText: {fontSize: 34, fontWeight: '800', color: COLORS.accent},
