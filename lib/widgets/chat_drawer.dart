@@ -136,7 +136,7 @@ class ChatDrawer extends StatelessWidget {
               leading: SvgPicture.asset('assets/icons/tools-icon.svg', width: 20, height: 20),
               onTap: () => onOpenWorkspace('tools'),
             ),
-            if (signedIn) ...[
+            if (signedIn && user?.schoolAccess == true) ...[
               _row(
                 context,
                 label: 'School',
