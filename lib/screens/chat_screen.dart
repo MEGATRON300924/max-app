@@ -827,6 +827,13 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
           if(!signedIn)_guestAuthButtons(),
         ]),
       ),
+      bottomNavigationBar: _guest
+          ? _GuestBottomBar(
+              onHome: _newChat,
+              onNewChat: _newChat,
+              onHistory: () => _scaffoldKey.currentState?.openDrawer(),
+            )
+          : null,
     );
   }
   Widget _welcomeView() => ChatWelcomeView(
@@ -880,5 +887,87 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
       if(message.artifactBytes!=null&&(message.artifactMime??'').startsWith('image/'))images.add(message.artifactBytes!);
     }
     Navigator.push(c,MaterialPageRoute(builder:(_)=>WorkspaceScreen(section:section,images:images,imageUrls:imageUrls)));
+  }
+}
+
+
+/// Guest-only navigation mirrors the three controls in the MAX Chat mobile
+/// signed-out screenshot. Authenticated navigation is owned by MaxShell.
+class _GuestBottomBar extends StatelessWidget {
+  const _GuestBottomBar({
+    required this.onHome,
+    required this.onNewChat,
+    required this.onHistory,
+  });
+
+  final VoidCallback onHome;
+  final VoidCallback onNewChat;
+  final VoidCallback onHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF302522),
+        border: Border(top: BorderSide(color: Color(0xFF211B19))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _item(
+                tooltip: 'Home',
+                onTap: onHome,
+                child: SvgPicture.asset(
+                  'assets/icons/home.svg',
+                  width: 25,
+                  height: 25,
+                  colorFilter: const ColorFilter.mode(Color(0xFFF1EDEA), BlendMode.srcIn),
+                ),
+              ),
+              _item(
+                tooltip: 'New chat',
+                onTap: onNewChat,
+                child: const Icon(Icons.add, size: 31, color: Color(0xFFF1EDEA)),
+                selected: true,
+              ),
+              _item(
+                tooltip: 'Chat history',
+                onTap: onHistory,
+                child: const Icon(Icons.history_rounded, size: 27, color: Color(0xFFF1EDEA)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item({
+    required String tooltip,
+    required VoidCallback onTap,
+    required Widget child,
+    bool selected = false,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(19),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 170),
+          width: 62,
+          height: 52,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF403330) : Colors.transparent,
+            borderRadius: BorderRadius.circular(19),
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
   }
 }
