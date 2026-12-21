@@ -64,7 +64,7 @@ jobs:
           path = Path("android/app/build.gradle.kts")
           content = path.read_text()
           marker = "defaultConfig {"
-          replacement = marker + '\\n        manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"'
+          replacement = marker + '\n        manifestPlaceholders["appAuthRedirectScheme"] = "ng.name.maxai.maxchat"'
           if marker not in content:
               raise SystemExit("Could not find defaultConfig in generated Android Gradle file")
           if 'manifestPlaceholders["appAuthRedirectScheme"]' not in content:
