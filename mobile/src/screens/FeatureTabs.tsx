@@ -545,7 +545,8 @@ export function MaxCodeScreen(): React.JSX.Element {
             {isMaxOneIncluded ? (
               <View style={styles.planOption}>
                 <View style={styles.planOptionHeader}>
-                  <OnePlanLogo width={34} height={34} />
+                  <MaxCodeLogo width={30} height={30} />
+                  <OnePlanLogo width={30} height={30} />
                   <View style={styles.projectCopy}>
                     <Text style={styles.planOptionTitle}>MAX One</Text>
                     <Text style={styles.planOptionPrice}>Included</Text>
