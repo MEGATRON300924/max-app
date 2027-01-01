@@ -19,6 +19,7 @@ type Props = {
   onToggleNotifications: (enabled: boolean) => void;
   onSignOut: () => void;
   onPreferencesChange: (preferences: MobilePreferences) => void;
+  onBack: () => void;
 };
 
 const styles = StyleSheet.create({
@@ -76,7 +77,7 @@ function providerKeys(value: unknown): string[] {
 export function MobileSettings({
   user, canAccessSchools, canAccessMaxCode, tabVisibility, onToggleTab,
   notificationsEnabled, notificationsBusy, onToggleNotifications, onSignOut,
-  onPreferencesChange,
+  onPreferencesChange, onBack,
 }: Props): React.JSX.Element {
   const [integrations, setIntegrations] = useState<JsonMap[]>([]);
   const [accounts, setAccounts] = useState<JsonMap[]>([]);
@@ -177,9 +178,10 @@ export function MobileSettings({
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.heading}>
-        <Pressable onPress={() => { /* parent handles back via Android navigation */ }} accessibilityLabel="Settings">
-          <Text style={styles.title}>Settings</Text>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to chat">
+          <Text style={styles.back}>‹ Back</Text>
         </Pressable>
+        <Text style={styles.title}>Settings</Text>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? <ActivityIndicator color="#83B6FF" /> : null}
