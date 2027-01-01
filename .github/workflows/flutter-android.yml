@@ -57,16 +57,16 @@ jobs:
           for gradle in candidates:
               content = gradle.read_text()
               updated, count = re.subn(
-                  r'(compileSdkVersion\\s+|compileSdk\\s*=\\s*)31\\b',
-                  r'\\g<1>36',
+                  r'(compileSdkVersion\s+|compileSdk\s*=\s*)31\b',
+                  r'\g<1>36',
                   content,
               )
-              if count == 0 and not re.search(r'compileSdkVersion\\s+|compileSdk\\s*=', content):
+              if count == 0 and not re.search(r'compileSdkVersion\s+|compileSdk\s*=', content):
                   raise SystemExit(f"Could not locate compileSdk declaration in {gradle}")
               if count:
                   gradle.write_text(updated)
               final = gradle.read_text()
-              match = re.search(r'compileSdkVersion\\s+(\\d+)|compileSdk\\s*=\\s*(\\d+)', final)
+              match = re.search(r'compileSdkVersion\s+(\d+)|compileSdk\s*=\s*(\d+)', final)
               if not match or int(next(value for value in match.groups() if value)) < 34:
                   raise SystemExit(f"flutter_appauth compile SDK is still below 34: {gradle}")
               print(f"Verified flutter_appauth compile SDK >= 34: {gradle}")
