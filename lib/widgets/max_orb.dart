@@ -79,7 +79,7 @@ class _MaxOrbState extends State<MaxOrb> with WidgetsBindingObserver {
                   child: VideoPlayer(controller),
                 ),
               )
-            : Image.asset('assets/favicon2.png', fit: BoxFit.cover),
+            : Image.asset('assets/max-ai-icon.png', fit: BoxFit.cover),
       ),
     );
   }
