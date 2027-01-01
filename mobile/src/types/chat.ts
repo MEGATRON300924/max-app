@@ -17,6 +17,7 @@ export interface ChatMessage {
   serverMessageId?: string;
   role: MessageRole;
   content: string;
+  displayContent?: string;
   createdAt?: string;
   attachments?: ChatAttachment[];
   files?: ChatFileAttachment[];
