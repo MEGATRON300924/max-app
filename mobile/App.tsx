@@ -215,28 +215,6 @@ function AppRoot(): React.JSX.Element {
     return () => { active = false; };
   }, [user]);
 
-  const updateTabVisibility = useCallback(async (key: 'schools' | 'maxCode', enabled: boolean) => {
-    if (!user) return;
-    const next = {...tabVisibilityRef.current, [key]: enabled};
-    tabVisibilityRef.current = next;
-    setTabVisibility(next);
-    if (!enabled && ((key === 'schools' && screen === 'schools') || (key === 'maxCode' && screen === 'code'))) {
-      setScreen('chat');
-    }
-    try {
-      await Keychain.setGenericPassword('preferences', JSON.stringify(next), {
-        service: `com.maxai.ttfl.preferences.${user.id}`,
-      });
-      showToast(enabled ? 'Tab added to your Home navigation.' : 'Tab removed from your Home navigation.');
-    } catch {
-      showToast('Could not save this navigation preference. Please try again.');
-      const fallback = {...next, [key]: !enabled};
-      tabVisibilityRef.current = fallback;
-      setTabVisibility(fallback);
-    }
-  }, [screen, showToast, user]);
-
-
   useEffect(() => {
     if (!user) {
       setConversations([]);
@@ -300,6 +278,29 @@ function AppRoot(): React.JSX.Element {
     setToast(message);
     setTimeout(() => setToast(''), 3500);
   }, []);
+
+  const updateTabVisibility = useCallback(async (key: 'schools' | 'maxCode', enabled: boolean) => {
+    if (!user) return;
+    const next = {...tabVisibilityRef.current, [key]: enabled};
+    tabVisibilityRef.current = next;
+    setTabVisibility(next);
+    if (!enabled && ((key === 'schools' && screen === 'schools') || (key === 'maxCode' && screen === 'code'))) {
+      setScreen('chat');
+    }
+    try {
+      await Keychain.setGenericPassword('preferences', JSON.stringify(next), {
+        service: `com.maxai.ttfl.preferences.${user.id}`,
+      });
+      showToast(enabled ? 'Tab added to your Home navigation.' : 'Tab removed from your Home navigation.');
+    } catch {
+      showToast('Could not save this navigation preference. Please try again.');
+      const fallback = {...next, [key]: !enabled};
+      tabVisibilityRef.current = fallback;
+      setTabVisibility(fallback);
+    }
+  }, [screen, showToast, user]);
+
+
 
   const shareChat = useCallback(async () => {
     const transcript = messages.map(message => `${message.role === 'user' ? 'You' : 'MAX'}: ${message.content}`).join('\n\n');
