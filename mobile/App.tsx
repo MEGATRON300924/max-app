@@ -8,6 +8,7 @@ import SchoolsLogo from './assets/building-icon.svg';
 import MaxCodeLogo from './assets/max-code-icon.svg';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   FlatList,
   Image,
@@ -29,7 +30,7 @@ import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
 import {SchoolsScreen, MaxCodeScreen} from './src/screens/FeatureTabs';
-import type {ChatAttachment, ChatFileAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
+import type {ChatAttachment, ChatFileAttachment, ChatMessage, ChatRichBlock, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 import {pickChatImages, takeChatPhoto, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
 
@@ -352,10 +353,15 @@ function AppRoot(): React.JSX.Element {
         const item = raw as Record<string, unknown>;
         const role = String(item.role ?? item.sender ?? '').toLowerCase();
         if (role !== 'user' && role !== 'assistant') return null;
+        const metadata = asAttachmentMap(item.metadata);
+        const richBlocks = Array.isArray(item.richBlocks) ? item.richBlocks
+          : Array.isArray(metadata.richBlocks) ? metadata.richBlocks : [];
         return {
           id: String(item.id ?? makeId()),
+          serverMessageId: String(item.id ?? ''),
           role,
           content: String(item.content ?? item.text ?? ''),
+          richBlocks: richBlocks.filter((block): block is ChatRichBlock => Boolean(block && typeof block === 'object' && typeof (block as Record<string, unknown>).type === 'string')) ,
           createdAt: typeof item.createdAt === 'string' ? item.createdAt : undefined,
           attachments: Array.isArray(item.attachments) ? item.attachments.map((rawAttachment): ChatAttachment => {
             const attachment = asAttachmentMap(rawAttachment);
@@ -369,8 +375,8 @@ function AppRoot(): React.JSX.Element {
               height: typeof attachment.height === 'number' ? attachment.height : undefined,
             };
           }).filter(item => Boolean(item.url)) : [],
-          files: Array.isArray(asAttachmentMap(item.metadata).cloudFiles)
-            ? (asAttachmentMap(item.metadata).cloudFiles as unknown[]).map((rawFile): ChatFileAttachment => {
+          files: Array.isArray(metadata.cloudFiles)
+            ? (metadata.cloudFiles as unknown[]).map((rawFile): ChatFileAttachment => {
                 const file = asAttachmentMap(rawFile);
                 return {
                   id: String(file.id ?? ''),
@@ -456,7 +462,18 @@ function AppRoot(): React.JSX.Element {
           ));
         },
         onActivity: nextActivity => setActivity(nextActivity),
-        onCompleted: () => setActivity(null),
+        onRichBlock: block => setMessages(items => items.map(item =>
+          item.id === assistantId
+            ? {...item, richBlocks: [...(item.richBlocks ?? []), block]}
+            : item,
+        )),
+        onCompleted: metadata => {
+          setActivity(null);
+          const serverMessageId = String(metadata.messageId ?? '');
+          if (serverMessageId) setMessages(items => items.map(item =>
+            item.id === assistantId ? {...item, serverMessageId} : item,
+          ));
+        },
       }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value.slice(0, 3800)}`).join('\n\n'), documentContext.join('\n\n').slice(0, 12000), uploadedFiles.map(file => ({id: file.id, name: file.name, mimeType: file.type, sizeBytes: file.sizeBytes})), maxCodeModeEnabled);
 
       await refreshConversations();
@@ -689,7 +706,18 @@ function AppRoot(): React.JSX.Element {
                 keyExtractor={item => item.id}
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
-                renderItem={({item}) => <MessageBubble message={item} onPreview={setPreviewImage} onOpenFile={openDocument} onSelectOption={option => { void sendMessage(option); }} />}
+                renderItem={({item}) => <MessageBubble
+                  message={item}
+                  conversationId={conversationId ?? undefined}
+                  onPreview={setPreviewImage}
+                  onOpenFile={openDocument}
+                  onSelectOption={option => { void sendMessage(option); }}
+                  onUpdateRichBlock={(messageId, blockIndex, nextBlock) => setMessages(items => items.map(message =>
+                    message.id === messageId
+                      ? {...message, richBlocks: (message.richBlocks ?? []).map((block, index) => index === blockIndex ? nextBlock : block)}
+                      : message,
+                  ))}
+                />}
                 ListHeaderComponent={loadingHistory ? <ActivityIndicator color={COLORS.accent} /> : undefined}
                 ListFooterComponent={
                   sending ? (
@@ -975,7 +1003,157 @@ function renderAssistantContent(content: string): React.ReactNode {
   });
 }
 
-function MessageBubble({message, onPreview, onOpenFile, onSelectOption}: {message: ChatMessage; onPreview: (attachment: ChatAttachment) => void; onOpenFile: (file: ChatFileAttachment) => void; onSelectOption: (option: string) => void}): React.JSX.Element {
+function EmailDraftCard({
+  block,
+  conversationId,
+  messageId,
+  onChange,
+}: {
+  block: ChatRichBlock;
+  conversationId?: string;
+  messageId?: string;
+  onChange: (next: ChatRichBlock) => void;
+}): React.JSX.Element | null {
+  const [to, setTo] = useState(String(block.to ?? ''));
+  const [cc, setCc] = useState(String(block.cc ?? ''));
+  const [bcc, setBcc] = useState(String(block.bcc ?? ''));
+  const [subject, setSubject] = useState(String(block.subject ?? ''));
+  const [body, setBody] = useState(String(block.body ?? ''));
+  const [draftId, setDraftId] = useState(String(block.draftId ?? ''));
+  const [sent, setSent] = useState(block.sent === true);
+  const [busy, setBusy] = useState<'save' | 'send' | ''>('');
+  const [status, setStatus] = useState(String(block.statusText ?? ''));
+
+  if (block.dismissed === true) return null;
+  const validRecipient = /@/.test(to.trim());
+  const payload = () => ({
+    to: to.trim(), cc: cc.trim(), bcc: bcc.trim(), subject, body,
+    messageId: messageId ?? '',
+    ...(draftId ? {draftId} : {}),
+  });
+  const updateBlock = (patch: Record<string, unknown>) => onChange({
+    ...block, to, cc, bcc, subject, body, draftId, sent, statusText: status, ...patch,
+  });
+
+  const saveDraft = async (): Promise<string> => {
+    if (!conversationId || !messageId) throw new Error('Save this conversation before saving a Gmail draft.');
+    const result = await maxApi.saveGmailDraft(conversationId, payload());
+    const draft = result.draft && typeof result.draft === 'object' ? result.draft as Record<string, unknown> : {};
+    const nextId = String(result.id ?? result.draftId ?? draft.id ?? '');
+    if (!nextId) throw new Error('Gmail did not return a draft ID. The draft could not be safely updated later.');
+    setDraftId(nextId);
+    setStatus('Draft saved in Gmail. You can return to it from your Gmail Drafts folder.');
+    updateBlock({draftId: nextId, statusText: 'Draft saved in Gmail. You can return to it from your Gmail Drafts folder.'});
+    return nextId;
+  };
+
+  const onSave = async () => {
+    if (busy || sent) return;
+    setBusy('save');
+    setStatus('Saving draft to Gmail…');
+    try {
+      await saveDraft();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'MAX could not save this Gmail draft.';
+      setStatus(message);
+      updateBlock({statusText: message});
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const onSend = () => {
+    if (busy || sent) return;
+    if (!validRecipient) {
+      setStatus('Enter a valid recipient email address before sending.');
+      return;
+    }
+    Alert.alert('Send this email?', `This will send the email to ${to.trim()} from your connected Gmail account.`, [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Send email', style: 'destructive', onPress: () => { void (async () => {
+        setBusy('send');
+        setStatus('Sending email…');
+        try {
+          const id = draftId || await saveDraft();
+          if (!conversationId || !messageId) throw new Error('Save this conversation before sending from Gmail.');
+          await maxApi.sendGmailMessage(conversationId, {
+            to: to.trim(), cc: cc.trim(), bcc: bcc.trim(), subject, body,
+            draftId: id, messageId,
+          });
+          setSent(true);
+          setStatus('Email sent successfully.');
+          updateBlock({draftId: id, sent: true, statusText: 'Email sent successfully.'});
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'MAX could not send this email.';
+          setStatus(message);
+          updateBlock({statusText: message});
+        } finally {
+          setBusy('');
+        }
+      })(); }},
+    ]);
+  };
+
+  const dismiss = () => {
+    updateBlock({dismissed: true});
+  };
+
+  return (
+    <View style={styles.emailDraftCard}>
+      <View style={styles.emailDraftHeader}>
+        <View style={styles.emailDraftHeadingCopy}>
+          <Text style={styles.emailDraftTitle}>Email draft</Text>
+          <Text style={styles.emailDraftSubtitle}>Review and edit before saving or sending</Text>
+        </View>
+        <Text style={styles.emailDraftState}>{sent ? 'Sent' : draftId ? 'Saved in Gmail' : 'Not sent'}</Text>
+      </View>
+      {([
+        ['To', to, setTo, 'name@example.com'],
+        ['CC', cc, setCc, 'Optional'],
+        ['BCC', bcc, setBcc, 'Optional'],
+        ['Subject', subject, setSubject, 'Email subject'],
+      ] as Array<[string, string, (value: string) => void, string]>).map(([label, value, setter, placeholder]) => (
+        <View key={label} style={styles.emailDraftField}>
+          <Text style={styles.emailDraftLabel}>{label}</Text>
+          <TextInput value={value} onChangeText={setter} editable={!sent && !busy}
+            placeholder={placeholder} placeholderTextColor="#777F8B" style={styles.emailDraftInput} />
+        </View>
+      ))}
+      <View style={styles.emailDraftField}>
+        <Text style={styles.emailDraftLabel}>Message</Text>
+        <TextInput value={body} onChangeText={setBody} editable={!sent && !busy}
+          multiline textAlignVertical="top" numberOfLines={8}
+          placeholder="Write your email…" placeholderTextColor="#777F8B"
+          style={[styles.emailDraftInput, styles.emailDraftBody]} />
+      </View>
+      {to.trim() && !validRecipient ? <Text style={styles.emailDraftNote}>The recipient needs a valid email address before sending.</Text> : null}
+      <Text style={styles.emailDraftNote}>Save to Gmail to keep a copy in Drafts, or send when you are ready.</Text>
+      {status ? <Text accessibilityRole="text" style={styles.emailDraftStatus}>{status}</Text> : null}
+      <View style={styles.emailDraftActions}>
+        <Pressable disabled={Boolean(busy) || sent} onPress={() => void onSave()} style={[styles.emailDraftButton, styles.emailDraftSave, (busy || sent) && styles.emailDraftDisabled]}>
+          {busy === 'save' ? <ActivityIndicator color="#DDE8F8" size="small" /> : <Text style={styles.emailDraftSaveText}>{draftId ? 'Update Gmail draft' : 'Save to Gmail'}</Text>}
+        </Pressable>
+        <Pressable disabled={Boolean(busy) || sent} onPress={onSend} style={[styles.emailDraftButton, styles.emailDraftSend, (busy || sent) && styles.emailDraftDisabled]}>
+          {busy === 'send' ? <ActivityIndicator color="#08111D" size="small" /> : <Text style={styles.emailDraftSendText}>Send email</Text>}
+        </Pressable>
+      </View>
+      <Pressable disabled={Boolean(busy)} onPress={dismiss} style={styles.emailDraftDismiss}>
+        <Text style={styles.emailDraftDismissText}>Dismiss</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function MessageBubble({
+  message, onPreview, onOpenFile, onSelectOption, conversationId, onUpdateRichBlock,
+}: {
+  message: ChatMessage;
+  onPreview: (attachment: ChatAttachment) => void;
+  onOpenFile: (file: ChatFileAttachment) => void;
+  onSelectOption: (option: string) => void;
+  conversationId?: string;
+  onUpdateRichBlock: (messageId: string, blockIndex: number, nextBlock: ChatRichBlock) => void;
+}): React.JSX.Element {
 
   const isUser = message.role === 'user';
   const quiz = !isUser ? parseMultipleChoice(message.content) : null;
@@ -1006,6 +1184,15 @@ function MessageBubble({message, onPreview, onOpenFile, onSelectOption}: {messag
             </View>
           ) : renderAssistantContent(message.content)
         ) : null}
+        {!isUser ? (message.richBlocks ?? []).map((block, index) => block.type === 'email_draft' ? (
+          <EmailDraftCard
+            key={`email-draft-${index}`}
+            block={block}
+            conversationId={conversationId}
+            messageId={message.serverMessageId}
+            onChange={nextBlock => onUpdateRichBlock(message.id, index, nextBlock)}
+          />
+        ) : null) : null}
         {message.files?.length ? (
           <View style={styles.messageFiles}>
             {message.files.map(file => (
@@ -1228,6 +1415,27 @@ const styles = StyleSheet.create({
   codeCopyButton: {paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, backgroundColor: '#292F3A'},
   codeCopyText: {fontSize: 11, color: COLORS.text, fontWeight: '600'},
   codeText: {padding: 13, color: '#E5E7EB', fontSize: 12, lineHeight: 19, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace'},
+  emailDraftCard: {marginTop: 12, padding: 13, borderWidth: 1, borderColor: '#34445A', borderRadius: 15, backgroundColor: '#121923', gap: 9},
+  emailDraftHeader: {flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 3},
+  emailDraftHeadingCopy: {flex: 1},
+  emailDraftTitle: {fontSize: 15, fontWeight: '800', color: '#F3F6FA'},
+  emailDraftSubtitle: {fontSize: 10, color: '#A1ADBD', marginTop: 3},
+  emailDraftState: {fontSize: 9, color: '#AFCBEE', backgroundColor: '#223247', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, overflow: 'hidden'},
+  emailDraftField: {gap: 4},
+  emailDraftLabel: {fontSize: 10, fontWeight: '700', color: '#B9C5D4'},
+  emailDraftInput: {minHeight: 39, color: '#F2F5F9', fontSize: 12, backgroundColor: '#0C1118', borderWidth: 1, borderColor: '#303B49', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8},
+  emailDraftBody: {minHeight: 150, lineHeight: 18},
+  emailDraftNote: {fontSize: 10, lineHeight: 15, color: '#9AA8B8'},
+  emailDraftStatus: {fontSize: 11, lineHeight: 16, color: '#BBD7FF'},
+  emailDraftActions: {flexDirection: 'row', gap: 8, marginTop: 3},
+  emailDraftButton: {flex: 1, minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8},
+  emailDraftSave: {backgroundColor: '#26374B', borderWidth: 1, borderColor: '#40536C'},
+  emailDraftSaveText: {fontSize: 11, color: '#DDE8F8', fontWeight: '700'},
+  emailDraftSend: {backgroundColor: '#9FC4F6'},
+  emailDraftSendText: {fontSize: 11, color: '#08111D', fontWeight: '800'},
+  emailDraftDisabled: {opacity: 0.5},
+  emailDraftDismiss: {alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 5},
+  emailDraftDismissText: {fontSize: 10, color: '#9AA8B8', fontWeight: '600'},
   quizInlineCard: {marginVertical: 4, padding: 12, borderWidth: 1, borderColor: '#30343D', borderRadius: 14, backgroundColor: '#14161B', gap: 8},
   quizOption: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: '#343943', borderRadius: 10, backgroundColor: '#1B1E25'},
   quizOptionSelected: {borderColor: COLORS.accent, backgroundColor: '#1C2A3C'},
