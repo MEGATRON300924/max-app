@@ -1,14 +1,12 @@
 import * as Keychain from 'react-native-keychain';
 
 export type MobilePreferences = {
-  animations: boolean;
   haptics: boolean;
   dataSaver: boolean;
   compactComposer: boolean;
 };
 
 export const DEFAULT_MOBILE_PREFERENCES: MobilePreferences = {
-  animations: true,
   haptics: true,
   dataSaver: false,
   compactComposer: false,
@@ -19,7 +17,6 @@ function normalize(value: unknown): MobilePreferences {
     ? value as Record<string, unknown>
     : {};
   return {
-    animations: stored.animations !== false,
     haptics: stored.haptics !== false,
     dataSaver: stored.dataSaver === true,
     compactComposer: stored.compactComposer === true,
