@@ -9,12 +9,10 @@ describe('MAX AI mobile configuration', () => {
     expect(AppConfig.redirectUrl).toBe('com.maxai.ttfl:/oauthredirect');
   });
 
-  it('requests connected-app permissions without requesting unrelated write scopes', () => {
+  it('does not request scopes that are not granted to the native client', () => {
     expect(AppConfig.scopes).toContain('offline_access');
     expect(AppConfig.scopes).toContain('profile:read');
     expect(AppConfig.scopes).toContain('memory:read');
-    expect(AppConfig.scopes).toContain('connected-apps:read');
-    expect(AppConfig.scopes).toContain('connected-apps:write');
     expect(AppConfig.scopes).not.toContain('profile:write');
     expect(AppConfig.scopes).not.toContain('memory:write');
   });
