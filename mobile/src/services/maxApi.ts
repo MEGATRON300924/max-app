@@ -226,6 +226,21 @@ export class MaxApi {
     }));
   }
 
+  async connectedAccounts(): Promise<JsonMap[]> {
+    const result = asMap(await this.authRequest('connected-accounts'));
+    return asMapList(result.accounts);
+  }
+
+  async unlinkConnectedAccount(accountId: string): Promise<void> {
+    await this.authRequest(`connected-accounts/${encodeURIComponent(accountId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async accountProfile(): Promise<JsonMap> {
+    return asMap(await this.authRequest('auth/me'));
+  }
+
   async maxAuthIntegrationCatalog(): Promise<JsonMap> {
     return asMap(await this.authRequest('integrations/catalog'));
   }
