@@ -4,7 +4,7 @@ import {
   StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import type {MaxUser} from '../types/chat';
-import {maxApi} from '../services/maxApi';
+import {maxApi, MaxApiError} from '../services/maxApi';
 import {loadMobilePreferences, saveMobilePreferences, type MobilePreferences, DEFAULT_MOBILE_PREFERENCES} from '../services/mobilePreferences';
 
 type JsonMap = Record<string, unknown>;
@@ -108,9 +108,13 @@ export function MobileSettings({
       if (accountResult.status === 'fulfilled') setProfile(map(accountResult.value.user ?? accountResult.value));
       setPreferences(localPrefs);
       onPreferencesChange(localPrefs);
-      const hasFailures = [catalogResult, linkedResult, planResult, accountResult]
-        .some(result => result.status === 'rejected');
-      if (hasFailures) setError('Some account information could not be refreshed. Check your connection and retry.');
+      if (linkedResult.status === 'rejected' && linkedResult.reason instanceof MaxApiError && linkedResult.reason.statusCode === 403) {
+        setError('MAX Auth has not granted this mobile OAuth client connected-app permissions yet. The linked-account list will appear after connected-app access is enabled for this app.');
+      } else {
+        const hasFailures = [catalogResult, linkedResult, planResult, accountResult]
+          .some(result => result.status === 'rejected');
+        if (hasFailures) setError('Some account information could not be refreshed. Check your connection and retry.');
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'MAX Account settings could not be loaded.');
     } finally {
