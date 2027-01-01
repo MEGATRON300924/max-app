@@ -1,117 +1,34 @@
 workflows:
-  max-ai-android:
-    name: MAX AI Android (React Native)
-    max_build_duration: 120
-    instance_type: mac_mini_m2
-
+  max-ai-android-flutter:
+    name: MAX AI Android (Flutter)
+    max_build_duration: 60
+    instance_type: linux_x2
     environment:
-      node: 22.13.0
+      flutter: stable
       java: 17
-
     triggering:
       events:
         - push
         - pull_request
       branch_patterns:
-        - pattern: feat/max-ai-react-native
+        - pattern: feat/flutter-max-chat-native-rebuild
           include: true
           source: true
-
-    cache:
-      cache_paths:
-        - $HOME/.npm
-        - $HOME/.gradle/caches
-        - $HOME/.gradle/wrapper
-
     scripts:
-      - name: Install JavaScript dependencies
-        script: |
-          set -euo pipefail
-          cd mobile
-          npm install --no-audit --no-fund
-
-      - name: TypeScript validation
-        script: |
-          set -euo pipefail
-          cd mobile
-          npm run typecheck
-
-      - name: ESLint
-        script: |
-          set -euo pipefail
-          cd mobile
-          npm run lint
-
-      - name: Jest tests
-        script: |
-          set -euo pipefail
-          cd mobile
-          npm test -- --runInBand
-
-      - name: Validate MAX Auth Android OAuth client
-        script: |
-          set -euo pipefail
-          cd mobile
-          npm run validate:oauth
-
-      - name: Prepare React Native assets and Gradle wrapper
-        script: |
-          set -euo pipefail
-          cd mobile
-          node tool/prepare-native-assets.mjs
-          chmod +x android/gradlew
-
-      - name: Install required Android SDK packages
-        script: |
-          set -euo pipefail
-          SDKMANAGER=""
-          if command -v sdkmanager >/dev/null 2>&1; then
-            SDKMANAGER="$(command -v sdkmanager)"
-          else
-            for candidate in \
-              "${ANDROID_SDK_ROOT:-}/cmdline-tools/latest/bin/sdkmanager" \
-              "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" \
-              "${ANDROID_SDK_ROOT:-}/tools/bin/sdkmanager" \
-              "${ANDROID_HOME:-}/tools/bin/sdkmanager"; do
-              if [ -n "$candidate" ] && [ -x "$candidate" ]; then
-                SDKMANAGER="$candidate"
-                break
-              fi
-            done
-          fi
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android sdkmanager was not found. Check the selected Codemagic macOS image and Android SDK configuration."
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;27.1.12297006"
-
-      - name: Assemble standalone MAX AI debug APK
-        script: |
-          set -euo pipefail
-          cd mobile/android
-          ./gradlew --no-daemon --stacktrace app:assembleDebug
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          if [ ! -s "$APK" ]; then
-            echo "Gradle completed without producing a non-empty APK at $APK"
-            exit 1
-          fi
-          python3 - "$APK" <<'PY'
-          import sys
-          import zipfile
-          apk = sys.argv[1]
-          with zipfile.ZipFile(apk) as archive:
-              names = set(archive.namelist())
-          if "assets/index.android.bundle" not in names:
-              raise SystemExit("APK is missing assets/index.android.bundle; this build would require Metro.")
-          print(f"Verified standalone React Native APK: {apk}")
-          print(f"APK size: {__import__('os').path.getsize(apk)} bytes")
-          PY
-
+      - name: Resolve Flutter packages
+        script: flutter pub get
+      - name: Validate MAX Auth OAuth client
+        script: python3 tool/validate_oauth_client.py
+      - name: Check Dart formatting
+        script: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze Flutter application
+        script: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - name: Run Flutter tests
+        script: flutter test
+      - name: Build Android debug APK
+        script: flutter build apk --debug
+      - name: Verify APK artifact
+        script: test -s build/app/outputs/flutter-apk/app-debug.apk
     artifacts:
-      - mobile/android/app/build/outputs/apk/debug/app-debug.apk
-      - mobile/android/app/build/outputs/mapping/release/mapping.txt
+      - build/app/outputs/flutter-apk/app-debug.apk
+      - build/app/outputs/mapping/**/mapping.txt
