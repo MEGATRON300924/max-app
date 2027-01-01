@@ -108,7 +108,7 @@ export function SchoolsScreen(): React.JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, [widget.api]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
