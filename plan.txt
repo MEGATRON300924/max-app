@@ -223,3 +223,14 @@ Last updated: 2026-11-20
 - This is a mobile-friendly inline question interaction, not yet the full webchat Quiz Mode setup/timer/results workflow. A separate full-screen quiz experience remains a follow-up if exact Quiz Mode parity is required.
 - New native dependencies: `react-native-markdown-display` and `@react-native-clipboard/clipboard`; Codemagic must install these and rerun typecheck, lint, Jest and Gradle build.
 - New build/device verification is still required for the WebM playback fallback and launcher icon artwork.
+
+## 2027-01-01 — Native authenticated Schools and MAX Code navigation
+
+- Added a signed-in-only bottom navigation for Home, MAX AI for Schools and MAX Code. Guest sign-in remains unchanged and never renders the authenticated tabs.
+- Schools visibility is derived from the live MAX Auth subscription entitlement (Student tier) or an active membership returned by MAX Backend. Membership and school status are both checked; the client does not accept a role supplied by the user.
+- The Schools screen reads the active school memberships, published announcements, assignments and timetable entries from the existing MAX Backend routes. The official max-teachers/public/building-icon.svg artwork is bundled locally; a school-specific uploaded logo is used when the API returns one.
+- MAX Code visibility is derived from the dedicated MAX Auth /subscriptions/max-code summary. The native screen reads the user's project list, opens project file metadata and creates projects through the existing MAX Backend /projects routes. It does not claim to provide the full MAX Code editor or build pipeline yet.
+- Copied the official MAX Code SVG from max-chat/assets/code-icon.svg into the active React Native app and added both SVGs through the existing Metro SVG transformer.
+- Updated the active mobile backend base URL to https://ai.max-ai.name.ng/api/v1.
+- TypeScript, ESLint, Jest and Android APK validation are pending CI. No device test or successful APK build is claimed.
+- The inspected school API currently exposes announcements, assignments and timetable; no separate school-events feed route was found in the backend routes reviewed. Timetable is shown as the schedule view rather than inventing an events endpoint.

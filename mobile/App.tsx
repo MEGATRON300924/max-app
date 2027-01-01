@@ -3,6 +3,8 @@ import Video from 'react-native-video';
 import Markdown from 'react-native-markdown-display';
 import Clipboard from '@react-native-clipboard/clipboard';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
+import SchoolsLogo from './assets/building-icon.svg';
+import MaxCodeLogo from './assets/max-code-icon.svg';
 import {
   ActivityIndicator,
   AppState,
@@ -25,6 +27,7 @@ import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
+import {SchoolsScreen, MaxCodeScreen} from './src/screens/FeatureTabs';
 import type {ChatAttachment, ChatFileAttachment, ChatMessage, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 import {pickChatImages, takeChatPhoto, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
@@ -105,7 +108,9 @@ function AppRoot(): React.JSX.Element {
   const [user, setUser] = useState<MaxUser | null>(maxAuth.user);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
-  const [screen, setScreen] = useState<'chat' | 'settings'>('chat');
+  const [screen, setScreen] = useState<'chat' | 'settings' | 'schools' | 'code'>('chat');
+  const [canAccessSchools, setCanAccessSchools] = useState(false);
+  const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
@@ -135,6 +140,44 @@ function AppRoot(): React.JSX.Element {
       .finally(() => setAuthLoading(false));
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setCanAccessSchools(false);
+      setCanAccessMaxCode(false);
+      return () => { active = false; };
+    }
+
+    const checkAccess = async () => {
+      const [subscription, memberships, maxCode] = await Promise.all([
+        maxApi.subscriptionMe().catch(() => ({} as Record<string, unknown>)),
+        maxApi.schoolMemberships().catch(() => []),
+        maxApi.maxCodeSummary().catch(() => ({} as Record<string, unknown>)),
+      ]);
+      if (!active) return;
+      const studentPlan = String(subscription.tier ?? '').toUpperCase() === 'STUDENT';
+      const activeMembership = memberships.some(membership => {
+        const school = membership.school && typeof membership.school === 'object'
+          ? membership.school as Record<string, unknown>
+          : {};
+        return String(membership.status ?? '').toUpperCase() === 'ACTIVE'
+          && String(school.status ?? '').toUpperCase() === 'ACTIVE';
+      });
+      const schoolsEnabled = studentPlan || activeMembership;
+      const codeEnabled = maxCode.enabled === true;
+      setCanAccessSchools(schoolsEnabled);
+      setCanAccessMaxCode(codeEnabled);
+      setScreen(current => (
+        (current === 'schools' && !schoolsEnabled) || (current === 'code' && !codeEnabled)
+          ? 'chat'
+          : current
+      ));
+    };
+
+    void checkAccess();
+    return () => { active = false; };
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -546,6 +589,10 @@ function AppRoot(): React.JSX.Element {
             onBack={() => setScreen('chat')}
             onSignOut={signOut}
           />
+        ) : screen === 'schools' ? (
+          <SchoolsScreen />
+        ) : screen === 'code' ? (
+          <MaxCodeScreen />
         ) : (
           <KeyboardAvoidingView
             style={styles.chatArea}
@@ -659,6 +706,40 @@ function AppRoot(): React.JSX.Element {
           </KeyboardAvoidingView>
         )}
 
+        {screen !== 'settings' && (canAccessSchools || canAccessMaxCode) ? (
+          <SafeAreaView edges={['bottom']} style={styles.bottomNavSafe}>
+            <View style={styles.bottomNav}>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{selected: screen === 'chat'}}
+                onPress={() => setScreen('chat')}
+                style={[styles.bottomNavItem, screen === 'chat' && styles.bottomNavItemSelected]}>
+                <UiIcon name="home" size={23} color={screen === 'chat' ? '#F4F6F8' : '#929AA5'} />
+                <Text style={[styles.bottomNavLabel, screen === 'chat' && styles.bottomNavLabelSelected]}>Home</Text>
+              </Pressable>
+              {canAccessSchools ? (
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{selected: screen === 'schools'}}
+                  onPress={() => setScreen('schools')}
+                  style={[styles.bottomNavItem, screen === 'schools' && styles.bottomNavItemSelected]}>
+                  <SchoolsLogo width={24} height={24} />
+                  <Text style={[styles.bottomNavLabel, screen === 'schools' && styles.bottomNavLabelSelected]}>Schools</Text>
+                </Pressable>
+              ) : null}
+              {canAccessMaxCode ? (
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{selected: screen === 'code'}}
+                  onPress={() => setScreen('code')}
+                  style={[styles.bottomNavItem, screen === 'code' && styles.bottomNavItemSelected]}>
+                  <MaxCodeLogo width={24} height={24} />
+                  <Text style={[styles.bottomNavLabel, screen === 'code' && styles.bottomNavLabelSelected]}>MAX Code</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </SafeAreaView>
+        ) : null}
 
         <Modal visible={attachmentMenuOpen} transparent animationType="fade" onRequestClose={() => setAttachmentMenuOpen(false)}>
           <Pressable style={styles.menuBackdrop} onPress={() => setAttachmentMenuOpen(false)}>
@@ -953,6 +1034,12 @@ const styles = StyleSheet.create({
   welcomeOrb: {width: 164, height: 164, marginBottom: 24, backgroundColor: 'transparent'},
   headerTitle: {fontSize: 16, fontWeight: '800', letterSpacing: 0.1, color: '#F7F7F7'},
   chatArea: {flex: 1},
+  bottomNavSafe: {backgroundColor: '#0B0C10'},
+  bottomNav: {minHeight: 66, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 5, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#292D35', backgroundColor: '#0B0C10'},
+  bottomNavItem: {flex: 1, minHeight: 54, maxWidth: 150, borderRadius: 13, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8},
+  bottomNavItemSelected: {backgroundColor: '#202B43'},
+  bottomNavLabel: {fontSize: 10, lineHeight: 12, color: '#929AA5', fontWeight: '500'},
+  bottomNavLabelSelected: {color: '#F4F6F8', fontWeight: '700'},
   emptyState: {flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 90},
   welcomeIntro: {width: '100%', alignItems: 'center', justifyContent: 'center'},
   

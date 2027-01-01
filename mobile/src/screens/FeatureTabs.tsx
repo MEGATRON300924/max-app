@@ -1,0 +1,426 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import SchoolsLogo from '../../assets/building-icon.svg';
+import {maxApi, MaxApiError} from '../services/maxApi';
+
+type JsonMap = Record<string, unknown>;
+
+const palette = {
+  background: '#090A0C',
+  surface: '#14171D',
+  raised: '#1B2028',
+  border: '#2A303A',
+  text: '#F4F6F8',
+  muted: '#929AA5',
+  accent: '#83B6FF',
+  danger: '#FF8585',
+};
+
+function mapValue(value: unknown): JsonMap {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as JsonMap
+    : {};
+}
+
+function textValue(value: unknown, fallback = ''): string {
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value)
+    : fallback;
+}
+
+function SectionHeading({title, count}: {title: string; count?: number}): React.JSX.Element {
+  return (
+    <View style={styles.sectionHeading}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {typeof count === 'number' ? <Text style={styles.count}>{count}</Text> : null}
+    </View>
+  );
+}
+
+function EmptyLine({children}: {children: string}): React.JSX.Element {
+  return <Text style={styles.emptyLine}>{children}</Text>;
+}
+
+function FeedCard({title, detail, meta}: {title: string; detail?: string; meta?: string}): React.JSX.Element {
+  return (
+    <View style={styles.feedCard}>
+      <Text style={styles.feedTitle}>{title}</Text>
+      {detail ? <Text style={styles.feedDetail}>{detail}</Text> : null}
+      {meta ? <Text style={styles.feedMeta}>{meta}</Text> : null}
+    </View>
+  );
+}
+
+type SchoolFeed = {
+  announcements: JsonMap[];
+  assignments: JsonMap[];
+  timetable: JsonMap[];
+};
+
+export function SchoolsScreen(): React.JSX.Element {
+  const [memberships, setMemberships] = useState<JsonMap[]>([]);
+  const [feeds, setFeeds] = useState<Record<string, SchoolFeed>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const nextMemberships = await maxApi.schoolMemberships();
+      const nextFeeds: Record<string, SchoolFeed> = {};
+      await Promise.all(nextMemberships.map(async membership => {
+        const school = mapValue(membership.school);
+        const schoolId = textValue(school.id);
+        if (!schoolId) return;
+        const role = textValue(membership.role).toUpperCase();
+        const canSeeClassData = ['OWNER', 'ADMIN', 'TEACHER', 'STUDENT'].includes(role);
+        const safe = async (request: Promise<JsonMap[]>): Promise<JsonMap[]> => {
+          try {
+            return await request;
+          } catch {
+            return [];
+          }
+        };
+        const [announcements, assignments, timetable] = await Promise.all([
+          safe(maxApi.schoolAnnouncements(schoolId)),
+          canSeeClassData ? safe(maxApi.schoolAssignments(schoolId)) : Promise.resolve([]),
+          canSeeClassData ? safe(maxApi.schoolTimetable(schoolId)) : Promise.resolve([]),
+        ]);
+        nextFeeds[schoolId] = {announcements, assignments, timetable};
+      }));
+      setMemberships(nextMemberships);
+      setFeeds(nextFeeds);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load school information.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const dayName = (value: unknown) => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const day = Number(value);
+    return Number.isInteger(day) && day >= 1 && day <= 7 ? days[day - 1] : '';
+  };
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.screenContent}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={palette.accent} />}>
+      <View style={styles.pageHeading}>
+        <SchoolsLogo width={34} height={34} />
+        <View style={styles.pageHeadingCopy}>
+          <Text style={styles.pageTitle}>MAX AI for Schools</Text>
+          <Text style={styles.pageSubtitle}>Your school updates and learning activity</Text>
+        </View>
+      </View>
+
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {!loading && memberships.length === 0 ? (
+        <View style={styles.emptyPanel}>
+          <SchoolsLogo width={62} height={62} />
+          <Text style={styles.emptyTitle}>No school connected yet</Text>
+          <Text style={styles.emptyDescription}>
+            Your account has Schools access, but it is not currently an active member of a school. Join a school or accept an invitation to see its updates here.
+          </Text>
+          <Pressable style={styles.primaryAction}
+            onPress={() => { void Linking.openURL('https://schools.max-ai.name.ng').catch(() => setError('Could not open MAX AI for Schools.')); }}>
+            <Text style={styles.primaryActionText}>Open MAX AI for Schools</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {memberships.map((membership, index) => {
+        const school = mapValue(membership.school);
+        const id = textValue(school.id);
+        const feed = feeds[id] ?? {announcements: [], assignments: [], timetable: []};
+        const logoUrl = textValue(school.logoUrl);
+        return (
+          <View key={id || String(index)} style={styles.schoolPanel}>
+            <View style={styles.schoolHeading}>
+              {logoUrl ? (
+                <Image source={{uri: logoUrl}} style={styles.schoolLogo} />
+              ) : (
+                <View style={styles.schoolLogoFallback}><SchoolsLogo width={34} height={34} /></View>
+              )}
+              <View style={styles.schoolHeadingCopy}>
+                <Text style={styles.schoolName}>{textValue(school.name, 'Your school')}</Text>
+                <Text style={styles.schoolRole}>{textValue(membership.role, 'MEMBER').replace(/_/g, ' ')}</Text>
+              </View>
+              <Text style={styles.verifiedMark}>✓</Text>
+            </View>
+
+            <SectionHeading title="Announcements" count={feed.announcements.length} />
+            {feed.announcements.length === 0 ? <EmptyLine>No new announcements.</EmptyLine> :
+              feed.announcements.slice(0, 5).map((item, itemIndex) => (
+                <FeedCard key={textValue(item.id, String(itemIndex))}
+                  title={textValue(item.title, 'Announcement')}
+                  detail={textValue(item.content)}
+                  meta={textValue(item.publishedAt)} />
+              ))}
+
+            <SectionHeading title="Assignments" count={feed.assignments.length} />
+            {feed.assignments.length === 0 ? <EmptyLine>No assignments available.</EmptyLine> :
+              feed.assignments.slice(0, 5).map((item, itemIndex) => {
+                const subject = mapValue(item.subject);
+                const classroom = mapValue(item.classroom);
+                const detail = [
+                  textValue(subject.name),
+                  textValue(classroom.name),
+                  item.dueAt ? 'Due ' + textValue(item.dueAt) : '',
+                ].filter(Boolean).join(' · ');
+                return <FeedCard key={textValue(item.id, String(itemIndex))}
+                  title={textValue(item.title, 'Assignment')}
+                  detail={detail}
+                  meta={textValue(item.status)} />;
+              })}
+
+            <SectionHeading title="Timetable" count={feed.timetable.length} />
+            {feed.timetable.length === 0 ? <EmptyLine>No timetable entries available.</EmptyLine> :
+              feed.timetable.slice(0, 7).map((item, itemIndex) => {
+                const subject = mapValue(item.subject);
+                const detail = [
+                  dayName(item.dayOfWeek),
+                  [textValue(item.startTime), textValue(item.endTime)].filter(Boolean).join('–'),
+                  textValue(item.venue),
+                ].filter(Boolean).join(' · ');
+                return <FeedCard key={textValue(item.id, String(itemIndex))}
+                  title={textValue(subject.name, 'Class')}
+                  detail={detail}
+                  meta={textValue(mapValue(item.classroom).name)} />;
+              })}
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+export function MaxCodeScreen(): React.JSX.Element {
+  const [projects, setProjects] = useState<JsonMap[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [projectName, setProjectName] = useState('');
+  const [selectedProject, setSelectedProject] = useState<JsonMap | null>(null);
+  const [projectFiles, setProjectFiles] = useState<JsonMap[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setProjects(await maxApi.maxCodeProjects());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load MAX Code projects.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const createProject = useCallback(async () => {
+    const name = projectName.trim();
+    if (!name || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await maxApi.createMaxCodeProject(name);
+      setProjectName('');
+      setCreateOpen(false);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof MaxApiError ? cause.message : cause instanceof Error ? cause.message : 'Could not create this project.');
+    } finally {
+      setSaving(false);
+    }
+  }, [load, projectName, saving]);
+
+  const openProject = useCallback(async (project: JsonMap) => {
+    const id = textValue(project.id);
+    if (!id) return;
+    setDetailLoading(true);
+    try {
+      const detail = await maxApi.maxCodeProject(id);
+      const files = Array.isArray(detail.files) ? detail.files.map(mapValue) : [];
+      setProjectFiles(files);
+      setSelectedProject({...project, ...detail});
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not open this project.');
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.screenContent}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={palette.accent} />}>
+        <View style={styles.pageHeading}>
+          <View style={styles.codeMark}><Text style={styles.codeMarkText}>{'</>'}</Text></View>
+          <View style={styles.pageHeadingCopy}>
+            <Text style={styles.pageTitle}>MAX Code</Text>
+            <Text style={styles.pageSubtitle}>Your development projects</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Create project"
+            style={styles.addButton} onPress={() => setCreateOpen(true)}>
+            <Text style={styles.addButtonText}>＋</Text>
+          </Pressable>
+        </View>
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {loading ? <ActivityIndicator color={palette.accent} style={styles.loader} /> : null}
+        {!loading && projects.length === 0 ? (
+          <View style={styles.emptyPanel}>
+            <Text style={styles.codeEmptyGlyph}>{'</>'}</Text>
+            <Text style={styles.emptyTitle}>No projects yet</Text>
+            <Text style={styles.emptyDescription}>Create a project to start building with MAX Code.</Text>
+            <Pressable style={styles.primaryAction} onPress={() => setCreateOpen(true)}>
+              <Text style={styles.primaryActionText}>Create project</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {projects.map((project, index) => (
+          <Pressable key={textValue(project.id, String(index))} onPress={() => void openProject(project)}
+            style={styles.projectCard}>
+            <View style={styles.projectIcon}><Text style={styles.projectIconText}>{'</>'}</Text></View>
+            <View style={styles.projectCopy}>
+              <Text style={styles.projectName}>{textValue(project.name, 'Untitled project')}</Text>
+              <Text style={styles.projectMeta}>
+                {textValue(project.fileCount, '0')} files · Updated {textValue(project.lastActivityAt ?? project.updatedAt, 'recently')}
+              </Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <Modal visible={createOpen} transparent animationType="fade" onRequestClose={() => setCreateOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.dialog}>
+            <Text style={styles.dialogTitle}>New MAX Code project</Text>
+            <TextInput value={projectName} onChangeText={setProjectName}
+              placeholder="Project name" placeholderTextColor={palette.muted}
+              maxLength={100} autoFocus style={styles.projectInput} />
+            <View style={styles.dialogActions}>
+              <Pressable onPress={() => setCreateOpen(false)} style={styles.secondaryAction}>
+                <Text style={styles.secondaryActionText}>Cancel</Text>
+              </Pressable>
+              <Pressable disabled={!projectName.trim() || saving} onPress={() => void createProject()}
+                style={[styles.primaryAction, (!projectName.trim() || saving) && styles.disabledAction]}>
+                {saving ? <ActivityIndicator color="#08111D" /> : <Text style={styles.primaryActionText}>Create</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={selectedProject !== null} transparent animationType="slide"
+        onRequestClose={() => setSelectedProject(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.projectSheet}>
+            <View style={styles.sheetHeading}>
+              <View style={styles.projectCopy}>
+                <Text style={styles.dialogTitle}>{textValue(selectedProject?.name, 'Project')}</Text>
+                <Text style={styles.pageSubtitle}>{projectFiles.length} project files</Text>
+              </View>
+              <Pressable onPress={() => setSelectedProject(null)}><Text style={styles.closeButton}>×</Text></Pressable>
+            </View>
+            {detailLoading ? <ActivityIndicator color={palette.accent} /> : null}
+            {projectFiles.length === 0 ? <EmptyLine>No source files have been added yet.</EmptyLine> :
+              <ScrollView style={styles.fileList}>
+                {projectFiles.slice(0, 50).map((file, index) => (
+                  <View key={textValue(file.id, String(index))} style={styles.fileRow}>
+                    <Text style={styles.fileGlyph}>▤</Text>
+                    <View style={styles.projectCopy}>
+                      <Text style={styles.fileName}>{textValue(file.path, 'Project file')}</Text>
+                      <Text style={styles.feedMeta}>{textValue(file.mimeType)}</Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {flex: 1, backgroundColor: palette.background},
+  screenContent: {paddingHorizontal: 16, paddingTop: 18, paddingBottom: 30, flexGrow: 1},
+  pageHeading: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18},
+  pageHeadingCopy: {flex: 1},
+  pageTitle: {color: palette.text, fontSize: 21, fontWeight: '800'},
+  pageSubtitle: {color: palette.muted, fontSize: 12, marginTop: 4},
+  schoolPanel: {backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 14, marginBottom: 15},
+  schoolHeading: {flexDirection: 'row', alignItems: 'center', marginBottom: 18, gap: 11},
+  schoolLogo: {width: 42, height: 42, borderRadius: 10},
+  schoolLogoFallback: {width: 42, height: 42, alignItems: 'center', justifyContent: 'center'},
+  schoolHeadingCopy: {flex: 1},
+  schoolName: {color: palette.text, fontSize: 15, fontWeight: '700'},
+  schoolRole: {color: palette.muted, fontSize: 10, marginTop: 3},
+  verifiedMark: {color: palette.accent, fontSize: 19, fontWeight: '800'},
+  sectionHeading: {flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 8},
+  sectionTitle: {color: palette.text, fontSize: 13, fontWeight: '700'},
+  count: {color: palette.muted, fontSize: 10},
+  feedCard: {backgroundColor: palette.raised, borderRadius: 10, padding: 11, marginBottom: 8},
+  feedTitle: {color: palette.text, fontSize: 12, fontWeight: '700'},
+  feedDetail: {color: '#C2C8D1', fontSize: 11, lineHeight: 16, marginTop: 4},
+  feedMeta: {color: palette.muted, fontSize: 10, marginTop: 4},
+  emptyLine: {color: palette.muted, fontSize: 11, paddingVertical: 7},
+  emptyPanel: {flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border, marginTop: 8},
+  emptyTitle: {color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 14, textAlign: 'center'},
+  emptyDescription: {color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8},
+  errorText: {color: palette.danger, fontSize: 12, marginBottom: 12},
+  codeMark: {width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#202B43'},
+  codeMarkText: {color: palette.accent, fontSize: 17, fontWeight: '800'},
+  addButton: {width: 38, height: 38, borderRadius: 12, backgroundColor: palette.raised, alignItems: 'center', justifyContent: 'center'},
+  addButtonText: {color: palette.text, fontSize: 24, lineHeight: 26},
+  loader: {marginTop: 42},
+  codeEmptyGlyph: {color: palette.accent, fontSize: 42, fontWeight: '700'},
+  primaryAction: {backgroundColor: palette.accent, borderRadius: 11, paddingHorizontal: 15, paddingVertical: 11, alignItems: 'center', justifyContent: 'center', marginTop: 15},
+  primaryActionText: {color: '#08111D', fontSize: 12, fontWeight: '800'},
+  projectCard: {flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 14, marginBottom: 9},
+  projectIcon: {width: 40, height: 40, borderRadius: 12, backgroundColor: '#202B43', alignItems: 'center', justifyContent: 'center'},
+  projectIconText: {color: palette.accent, fontSize: 14, fontWeight: '800'},
+  projectCopy: {flex: 1},
+  projectName: {color: palette.text, fontSize: 13, fontWeight: '700'},
+  projectMeta: {color: palette.muted, fontSize: 10, marginTop: 5},
+  chevron: {color: palette.muted, fontSize: 24},
+  modalBackdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.66)', justifyContent: 'center', padding: 20},
+  dialog: {backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border, padding: 18},
+  dialogTitle: {color: palette.text, fontSize: 17, fontWeight: '800'},
+  projectInput: {color: palette.text, backgroundColor: palette.raised, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, marginTop: 15},
+  dialogActions: {flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 8},
+  secondaryAction: {paddingHorizontal: 12, paddingVertical: 11, marginTop: 15},
+  secondaryActionText: {color: palette.muted, fontSize: 12, fontWeight: '600'},
+  disabledAction: {opacity: 0.5},
+  projectSheet: {maxHeight: '78%', backgroundColor: palette.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: palette.border},
+  sheetHeading: {flexDirection: 'row', alignItems: 'center', marginBottom: 16},
+  closeButton: {fontSize: 28, color: palette.muted, paddingHorizontal: 8},
+  fileList: {maxHeight: 420},
+  fileRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border, gap: 10},
+  fileGlyph: {color: palette.accent, fontSize: 18},
+  fileName: {color: palette.text, fontSize: 12, fontWeight: '600'},
+});
