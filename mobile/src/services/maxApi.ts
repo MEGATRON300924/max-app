@@ -226,6 +226,86 @@ export class MaxApi {
     }));
   }
 
+  async maxCodeCatalog(): Promise<JsonMap> {
+    return asMap(await this.authRequest('subscriptions/max-code/catalog'));
+  }
+
+  async maxCodeCheckout(product: 'STANDALONE' | 'ADDON'): Promise<JsonMap> {
+    return asMap(await this.authRequest('subscriptions/max-code/checkout', {
+      method: 'POST',
+      body: JSON.stringify({product}),
+    }));
+  }
+
+  async maxCodeProjectFile(projectId: string, fileId: string): Promise<JsonMap> {
+    return asMap(await this.request(`projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`));
+  }
+
+  async saveMaxCodeProjectFile(projectId: string, input: {path: string; content: string; mimeType?: string}): Promise<JsonMap> {
+    return asMap(await this.request(`projects/${encodeURIComponent(projectId)}/files`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }));
+  }
+
+  async deleteMaxCodeProjectFile(projectId: string, fileId: string): Promise<void> {
+    await this.request(`projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`, {method: 'DELETE'});
+  }
+
+  async exportMaxCodeProject(projectId: string): Promise<JsonMap> {
+    return asMap(await this.request(`projects/${encodeURIComponent(projectId)}/export`));
+  }
+
+  async generateMaxCodeProjectTask(projectId: string, prompt: string, codingMode = true): Promise<JsonMap> {
+    return asMap(await this.request(`projects/${encodeURIComponent(projectId)}/generate`, {
+      method: 'POST',
+      body: JSON.stringify({prompt, codingMode}),
+    }));
+  }
+
+  async maxCodeGenerationJobs(projectId: string): Promise<JsonMap[]> {
+    return asMapList(await this.request(`projects/${encodeURIComponent(projectId)}/generation-jobs`));
+  }
+
+  async maxCodeGenerationJob(projectId: string, jobId: string): Promise<JsonMap> {
+    return asMap(await this.request(`projects/${encodeURIComponent(projectId)}/generation-jobs/${encodeURIComponent(jobId)}`));
+  }
+
+  async startMaxCodeAndroidBuild(projectId: string, format: 'APK' | 'AAB'): Promise<JsonMap> {
+    return asMap(await this.request(`projects/builds/${encodeURIComponent(projectId)}`, {
+      method: 'POST',
+      body: JSON.stringify({format}),
+    }));
+  }
+
+  async maxCodeBuildHistory(projectId: string): Promise<JsonMap[]> {
+    return asMapList(await this.request(`projects/builds/${encodeURIComponent(projectId)}/history`));
+  }
+
+  async maxCodeBuildJob(jobId: string): Promise<JsonMap> {
+    return asMap(await this.request(`projects/builds/jobs/${encodeURIComponent(jobId)}`));
+  }
+
+  async cancelMaxCodeBuild(jobId: string): Promise<JsonMap> {
+    return asMap(await this.request(`projects/builds/jobs/${encodeURIComponent(jobId)}/cancel`, {method: 'POST'}));
+  }
+
+  async createMaxCodeExecutionJob(workspaceId: string, runtime: 'NODE' | 'PYTHON', operation: 'INSTALL' | 'BUILD' | 'TEST' | 'LINT' | 'TYPECHECK', idempotencyKey: string): Promise<JsonMap> {
+    return asMap(await this.request(`code-execution/workspaces/${encodeURIComponent(workspaceId)}/jobs`, {
+      method: 'POST',
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: JSON.stringify({runtime, operation}),
+    }));
+  }
+
+  async maxCodeExecutionJob(jobId: string): Promise<JsonMap> {
+    return asMap(await this.request(`code-execution/jobs/${encodeURIComponent(jobId)}`));
+  }
+
+  async cancelMaxCodeExecutionJob(jobId: string): Promise<JsonMap> {
+    return asMap(await this.request(`code-execution/jobs/${encodeURIComponent(jobId)}/cancel`, {method: 'POST'}));
+  }
+
   async registerDevice(externalDeviceId: string): Promise<{
     deviceId: string;
     sessionKey: string;
