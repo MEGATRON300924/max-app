@@ -4,7 +4,7 @@ import {
   StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import type {MaxUser} from '../types/chat';
-import {maxApi, MaxApiError} from '../services/maxApi';
+import {maxApi} from '../services/maxApi';
 import {loadMobilePreferences, saveMobilePreferences, type MobilePreferences, DEFAULT_MOBILE_PREFERENCES} from '../services/mobilePreferences';
 
 type JsonMap = Record<string, unknown>;
@@ -58,44 +58,25 @@ function map(value: unknown): JsonMap {
 function initials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase() || 'M';
 }
-function providerKeys(value: unknown): string[] {
-  const provider = String(value ?? '').toUpperCase();
-  const aliases: Record<string, string[]> = {
-    GOOGLE: ['GOOGLE', 'GOOGLE_CALENDAR', 'GOOGLE_DRIVE', 'GMAIL'],
-    SPOTIFY: ['SPOTIFY'],
-    YOUTUBE_MUSIC: ['YOUTUBE_MUSIC'],
-    DISCORD: ['DISCORD'],
-    MICROSOFT: ['MICROSOFT', 'MICROSOFT_365'],
-    GITHUB: ['GITHUB'],
-    X: ['X', 'TWITTER'],
-    INSTAGRAM: ['INSTAGRAM'],
-    TIKTOK: ['TIKTOK'],
-  };
-  return aliases[provider] ?? [provider];
-}
-
 export function MobileSettings({
   user, canAccessSchools, canAccessMaxCode, tabVisibility, onToggleTab,
   notificationsEnabled, notificationsBusy, onToggleNotifications, onSignOut,
   onPreferencesChange, onBack,
 }: Props): React.JSX.Element {
   const [integrations, setIntegrations] = useState<JsonMap[]>([]);
-  const [accounts, setAccounts] = useState<JsonMap[]>([]);
   const [subscription, setSubscription] = useState<JsonMap>({});
   const [profile, setProfile] = useState<JsonMap>({});
   const [preferences, setPreferences] = useState<MobilePreferences>(DEFAULT_MOBILE_PREFERENCES);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [busyAccount, setBusyAccount] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [catalogResult, linkedResult, planResult, accountResult] = await Promise.allSettled([
+      const [catalogResult, planResult, accountResult] = await Promise.allSettled([
         maxApi.maxAuthIntegrationCatalog(),
-        maxApi.connectedAccounts(),
         maxApi.subscriptionMe(),
         maxApi.accountProfile(),
       ]);
@@ -103,18 +84,13 @@ export function MobileSettings({
       if (catalogResult.status === 'fulfilled') {
         setIntegrations(Array.isArray(catalogResult.value.integrations) ? catalogResult.value.integrations.map(map) : []);
       }
-      if (linkedResult.status === 'fulfilled') setAccounts(linkedResult.value);
       if (planResult.status === 'fulfilled') setSubscription(planResult.value);
       if (accountResult.status === 'fulfilled') setProfile(map(accountResult.value.user ?? accountResult.value));
       setPreferences(localPrefs);
       onPreferencesChange(localPrefs);
-      if (linkedResult.status === 'rejected' && linkedResult.reason instanceof MaxApiError && linkedResult.reason.statusCode === 403) {
-        setError('MAX Auth has not granted this mobile OAuth client connected-app permissions yet. The linked-account list will appear after connected-app access is enabled for this app.');
-      } else {
-        const hasFailures = [catalogResult, linkedResult, planResult, accountResult]
-          .some(result => result.status === 'rejected');
-        if (hasFailures) setError('Some account information could not be refreshed. Check your connection and retry.');
-      }
+      const hasFailures = [catalogResult, planResult, accountResult]
+        .some(result => result.status === 'rejected');
+      if (hasFailures) setError('Some account information could not be refreshed. Check your connection and retry.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'MAX Account settings could not be loaded.');
     } finally {
@@ -143,32 +119,6 @@ export function MobileSettings({
       .some(value => String(value ?? '').toLowerCase().includes(query));
   }), [integrations, search]);
 
-  const unlink = useCallback((account: JsonMap) => {
-    const id = String(account.id ?? '');
-    const provider = String(account.provider ?? 'service').replace(/_/g, ' ');
-    if (!id) {
-      setError('MAX Auth did not return a connection identifier. Refresh and try again.');
-      return;
-    }
-    Alert.alert('Disconnect account?', `MAX will remove its saved connection to ${provider}. You can reconnect later.`, [
-      {text: 'Cancel', style: 'cancel'},
-      {text: 'Disconnect', style: 'destructive', onPress: () => {
-        void (async () => {
-          setBusyAccount(id);
-          setError('');
-          try {
-            await maxApi.unlinkConnectedAccount(id);
-            setAccounts(items => items.filter(item => String(item.id ?? '') !== id));
-          } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'Could not disconnect this account.');
-          } finally {
-            setBusyAccount('');
-          }
-        })();
-      }},
-    ]);
-  }, []);
-
   const openAccountCenter = useCallback(async () => {
     try {
       await Linking.openURL('https://myaccount.max-ai.name.ng');
@@ -187,9 +137,6 @@ export function MobileSettings({
 
   const tier = String(subscription.tier ?? map(subscription.plan).tier ?? profile.tier ?? 'FREE').toUpperCase();
   const emailVerified = profile.emailVerified === true || profile.email_verified === true;
-  const linkedFor = (provider: unknown) => accounts.filter(account =>
-    providerKeys(provider).includes(String(account.provider ?? '').toUpperCase())
-      && String(account.status ?? 'CONNECTED').toUpperCase() === 'CONNECTED');
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -219,32 +166,18 @@ export function MobileSettings({
         <Text style={[styles.integrationMeta, {marginTop: 9}]}>Current tier: {tier}</Text>
       </View>
 
-      <Text style={styles.section}>LINKED ACCOUNTS</Text>
-      {accounts.map(account => (
-        <View key={String(account.id)} style={styles.card}>
-          <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>{String(account.provider ?? 'Connected service').replace(/_/g, ' ')}</Text>
-              <Text style={styles.rowHint}>Status: {String(account.status ?? 'connected').replace(/_/g, ' ').toLowerCase()}</Text>
-            </View>
-            <Pressable disabled={busyAccount === String(account.id)} onPress={() => unlink(account)} style={styles.action}>
-              {busyAccount === String(account.id) ? <ActivityIndicator color="#C6DCFA" size="small" /> : <Text style={styles.actionText}>Disconnect</Text>}
-            </Pressable>
-          </View>
-        </View>
-      ))}
-      {!loading && accounts.length === 0 ? <Text style={styles.empty}>No external accounts are linked yet.</Text> : null}
-
       <Text style={styles.section}>CONNECTED APPS</Text>
-      <Text style={styles.rowHint}>Connection status is read from MAX Auth. Disconnecting revokes the saved provider connection; available services depend on your plan and granted permissions.</Text>
+      <Text style={styles.rowHint}>MAX Auth manages provider authorization and permissions. Open the secure Connected Apps page to connect, review permissions, or disconnect a provider.</Text>
+      <Pressable onPress={() => void openConnectedApps()} style={[styles.action, {alignSelf: 'flex-start', marginTop: 10, marginBottom: 12}]}>
+        <Text style={styles.actionText}>Manage Connected Apps</Text>
+      </Pressable>
       <TextInput value={search} onChangeText={setSearch} placeholder="Search connected apps" placeholderTextColor="#778392" style={styles.search} autoCapitalize="none" />
       {filtered.map((item, index) => {
         const id = String(item.id ?? index);
         const name = String(item.name ?? 'Integration');
         const provider = String(item.provider ?? item.id ?? '').toUpperCase();
-        const connected = linkedFor(provider).length > 0;
         const actionable = item.actionable === true;
-        const status = connected ? 'Connected' : String(item.status ?? 'COMING_SOON').replace(/_/g, ' ').toLowerCase();
+        const status = String(item.status ?? 'COMING_SOON').replace(/_/g, ' ').toLowerCase();
         const access = String(item.accessLevel ?? 'NONE');
         return (
           <View key={id} style={styles.card}>
@@ -256,20 +189,17 @@ export function MobileSettings({
               <Text style={styles.status}>{status}</Text>
             </View>
             {item.description ? <Text style={styles.rowHint}>{String(item.description)}</Text> : null}
-            {!connected && actionable ? (
-              <View style={{gap: 8}}>
-                <Text style={styles.rowHint}>Connection setup is managed securely by MAX Auth.</Text>
-                <Pressable onPress={() => void openConnectedApps()} style={[styles.action, {alignSelf: 'flex-start'}]}>
-                  <Text style={styles.actionText}>Connect in MAX Account Center</Text>
-                </Pressable>
-              </View>
+            {status === 'available' && actionable ? (
+              <Pressable onPress={() => void openConnectedApps()} style={[styles.action, {alignSelf: 'flex-start'}]}>
+                <Text style={styles.actionText}>Manage in MAX Account Center</Text>
+              </Pressable>
             ) : null}
           </View>
         );
       })}
       {!loading && filtered.length === 0 ? <Text style={styles.empty}>No integrations match your search.</Text> : null}
       <Pressable onPress={() => void load()} style={[styles.action, {alignSelf: 'flex-start', marginTop: 4}]}>
-        <Text style={styles.actionText}>Refresh connections</Text>
+        <Text style={styles.actionText}>Refresh integrations</Text>
       </Pressable>
 
       <Text style={styles.section}>MOBILE PREFERENCES</Text>
