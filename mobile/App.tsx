@@ -163,7 +163,7 @@ function AppRoot(): React.JSX.Element {
       })
       .finally(() => { if (active) setIntegrationsLoading(false); });
     return () => { active = false; };
-  }, [screen, user?.id]);
+  }, [screen, user]);
 
   useEffect(() => {
     if (!user) {
@@ -196,7 +196,7 @@ function AppRoot(): React.JSX.Element {
       clearInterval(timer);
       appStateSubscription.remove();
     };
-  }, [announcement?.id, user?.id]);
+  }, [announcement, user]);
 
   useEffect(() => {
     const unsubscribe = maxAuth.subscribe(setUser);
