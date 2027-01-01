@@ -226,6 +226,18 @@ export class MaxApi {
     }));
   }
 
+  async maxAuthIntegrationCatalog(): Promise<JsonMap> {
+    return asMap(await this.authRequest('integrations/catalog'));
+  }
+
+  async maxAuthNotifications(): Promise<JsonMap> {
+    return asMap(await this.authRequest('notifications?page=1&limit=10'));
+  }
+
+  async markMaxAuthNotificationRead(notificationId: string): Promise<void> {
+    await this.authRequest(`notifications/${encodeURIComponent(notificationId)}/read`, {method: 'PATCH'});
+  }
+
   async maxCodeCatalog(): Promise<JsonMap> {
     return asMap(await this.authRequest('subscriptions/max-code/catalog'));
   }
