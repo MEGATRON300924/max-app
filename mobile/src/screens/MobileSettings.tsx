@@ -93,13 +93,13 @@ export function MobileSettings({
     setLoading(true);
     setError('');
     try {
-      const [catalogResult, linkedResult, planResult, accountResult, localPrefs] = await Promise.allSettled([
+      const [catalogResult, linkedResult, planResult, accountResult] = await Promise.allSettled([
         maxApi.maxAuthIntegrationCatalog(),
         maxApi.connectedAccounts(),
         maxApi.subscriptionMe(),
         maxApi.accountProfile(),
-        loadMobilePreferences(user.id),
       ]);
+      const localPrefs = await loadMobilePreferences(user.id);
       if (catalogResult.status === 'fulfilled') {
         setIntegrations(Array.isArray(catalogResult.value.integrations) ? catalogResult.value.integrations.map(map) : []);
       }
@@ -108,9 +108,9 @@ export function MobileSettings({
       if (accountResult.status === 'fulfilled') setProfile(map(accountResult.value.user ?? accountResult.value));
       setPreferences(localPrefs);
       onPreferencesChange(localPrefs);
-      const failures = [catalogResult, linkedResult, planResult, accountResult]
-        .filter(result => result.status === 'rejected') as PromiseRejectedResult[];
-      if (failures.length) setError('Some account information could not be refreshed. Check your connection and retry.');
+      const hasFailures = [catalogResult, linkedResult, planResult, accountResult]
+        .some(result => result.status === 'rejected');
+      if (hasFailures) setError('Some account information could not be refreshed. Check your connection and retry.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'MAX Account settings could not be loaded.');
     } finally {
@@ -173,7 +173,7 @@ export function MobileSettings({
     }
   }, []);
 
-  const tier = String(subscription.tier ?? subscription.plan?.tier ?? profile.tier ?? 'FREE').toUpperCase();
+  const tier = String(subscription.tier ?? map(subscription.plan).tier ?? profile.tier ?? 'FREE').toUpperCase();
   const emailVerified = profile.emailVerified === true || profile.email_verified === true;
   const linkedFor = (provider: unknown) => accounts.filter(account =>
     providerKeys(provider).includes(String(account.provider ?? '').toUpperCase())
