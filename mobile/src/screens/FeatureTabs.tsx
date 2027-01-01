@@ -302,14 +302,22 @@ export function MaxCodeScreen(): React.JSX.Element {
   const activeSubscription = mapValue(catalog?.activeSubscription);
   const usageSource = textValue(usage.source || catalog?.source).toUpperCase();
   const baseSubscription = mapValue(subscription?.subscription);
+  const baseGrant = mapValue(subscription?.adminGrant);
   const activeTier = textValue(subscription?.tier, 'FREE').toUpperCase();
   const basePlan = planIdentity(activeTier);
   const BasePlanIcon = basePlan.Icon;
   const isMaxOneIncluded = catalog?.maxOneIncluded === true || usageSource === 'MAX_ONE_INCLUDED';
   const purchaseSource = textValue(activeSubscription.purchaseSource).toUpperCase();
   const codeExpiry = isMaxOneIncluded
-    ? formatDate(baseSubscription.currentPeriodEnd)
+    ? formatDate(baseSubscription.currentPeriodEnd || baseGrant.expiresAt)
     : formatDate(activeSubscription.currentPeriodEnd);
+  const codeExpiryLabel = isMaxOneIncluded
+    ? baseGrant.expiresAt && !baseSubscription.currentPeriodEnd
+      ? 'MAX One access expires '
+      : baseSubscription.cancelAtPeriodEnd === true ? 'MAX One access ends ' : 'MAX One plan renews '
+    : activeSubscription.cancelAtPeriodEnd === true || textValue(activeSubscription.status).toUpperCase() === 'PAST_DUE'
+      ? 'MAX Code access ends '
+      : 'MAX Code renews ';
   const usageLimit = Number(usage.limit ?? usage.allowance ?? 0);
   const usageUsed = Number(usage.used ?? usage.consumed ?? 0);
   const usagePercent = usageLimit > 0 ? Math.max(0, Math.min(100, usageUsed / usageLimit * 100)) : 0;
@@ -468,7 +476,7 @@ export function MaxCodeScreen(): React.JSX.Element {
                 {isMaxOneIncluded ? 'MAX One membership · ' : 'MAX ' + basePlan.label + ' membership · '}
                 {usageLimit > 0 ? usageUsed.toLocaleString() + ' of ' + usageLimit.toLocaleString() + ' monthly requests used' : 'Your coding usage and subscription are managed by MAX Auth.'}
               </Text>
-              {codeExpiry ? <Text style={styles.planExpiry}>{isMaxOneIncluded ? 'MAX One plan period ends ' : activeSubscription.cancelAtPeriodEnd === true ? 'MAX Code access ends ' : 'MAX Code renews '}{codeExpiry}</Text> : null}
+              {codeExpiry ? <Text style={styles.planExpiry}>{codeExpiryLabel}{codeExpiry}</Text> : null}
             </View>
             <Pressable accessibilityRole="button" onPress={() => setPlanOpen(true)} style={styles.planViewButton}>
               <Text style={styles.planViewButtonText}>Plans</Text>
@@ -554,7 +562,7 @@ export function MaxCodeScreen(): React.JSX.Element {
                   <Text style={styles.planAllowance}>PLAN BENEFIT</Text>
                 </View>
                 <Text style={styles.planOptionDescription}>MAX Code comes with MAX One. No MAX Code add-on or separate checkout is needed.</Text>
-                {codeExpiry ? <Text style={styles.planExpiry}>Your MAX One subscription period ends {codeExpiry}.</Text> : null}
+                {codeExpiry ? <Text style={styles.planExpiry}>{baseGrant.expiresAt && !baseSubscription.currentPeriodEnd ? 'Your MAX One access expires ' : baseSubscription.cancelAtPeriodEnd === true ? 'Your MAX One access ends ' : 'Your MAX One plan renews '}{codeExpiry}.</Text> : null}
               </View>
             ) : (
               products.map((product, index) => {
