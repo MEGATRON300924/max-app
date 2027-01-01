@@ -18,7 +18,7 @@ export async function pickChatImages(dataSaver = false): Promise<PickedImage[]> 
     mediaType: 'photo',
     selectionLimit: 3,
     includeBase64: true,
-    quality: dataSaver ? 0.45 : 0.7,
+    quality: dataSaver ? 0.5 : 0.7,
     maxWidth: dataSaver ? 960 : 1440,
     maxHeight: dataSaver ? 960 : 1440,
   });
@@ -47,7 +47,7 @@ export async function takeChatPhoto(dataSaver = false): Promise<PickedImage[]> {
     mediaType: 'photo',
     includeBase64: true,
     saveToPhotos: false,
-    quality: dataSaver ? 0.45 : 0.7,
+    quality: dataSaver ? 0.5 : 0.7,
     maxWidth: dataSaver ? 960 : 1440,
     maxHeight: dataSaver ? 960 : 1440,
   });
