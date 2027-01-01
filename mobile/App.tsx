@@ -329,6 +329,8 @@ function AppRoot(): React.JSX.Element {
   const startNewChat = useCallback(() => {
     setPickedImages([]);
     setPickedDocuments([]);
+    setDraft('');
+    setSelectedWelcomePrompt(null);
     setConversationId(null);
     setMessages([]);
     setActivity(null);
@@ -339,6 +341,8 @@ function AppRoot(): React.JSX.Element {
   const openConversation = useCallback(async (conversation: Conversation) => {
     setDrawerOpen(false);
     setScreen('chat');
+    setDraft('');
+    setSelectedWelcomePrompt(null);
     setConversationId(conversation.id);
     setLoadingHistory(true);
     setMessages([]);
