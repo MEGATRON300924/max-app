@@ -19,7 +19,7 @@ The active mobile implementation is being migrated to **React Native + TypeScrip
 | Display name | Max AI |
 | Android application ID | `com.maxai.ttfl` |
 | Minimum Android version | API 26 / Android 8.0 |
-| Compile SDK | API 37 |
+| Compile SDK | API 36 |
 | Target SDK | API 36 |
 | React Native | 0.88.1 |
 | React | 19.3.0 |
@@ -47,7 +47,7 @@ Requirements:
 
 - Node.js 22.13 or newer
 - JDK 17
-- Android SDK platform 37 and build-tools 37.0.0
+- Android SDK platform 36 and build-tools 36.0.0
 - Android NDK 27.1.12297006
 - PowerShell 5.1 or newer
 
