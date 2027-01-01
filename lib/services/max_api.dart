@@ -508,6 +508,73 @@ class MaxApi {
     return _asMap(result, 'MAX AI personalization profile');
   }
 
+  Future<Map<String, dynamic>> subscriptionMe() async {
+    final result = await _request(
+      'GET',
+      AppConfig.authApiUri('/subscriptions/me'),
+    );
+    return _asMap(result, 'MAX subscription entitlement');
+  }
+
+  Future<Map<String, dynamic>> maxCodeSummary() async {
+    final result = await _request(
+      'GET',
+      AppConfig.authApiUri('/subscriptions/max-code'),
+    );
+    return _asMap(result, 'MAX Code entitlement');
+  }
+
+  Future<List<Map<String, dynamic>>> schoolMemberships() async {
+    final result = await _request('GET', AppConfig.backendUri('schools'));
+    return _asMapList(result, 'school memberships');
+  }
+
+  Future<List<Map<String, dynamic>>> schoolAnnouncements(String schoolId) async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}/announcements'),
+    );
+    return _asMapList(result, 'school announcements');
+  }
+
+  Future<List<Map<String, dynamic>>> schoolAssignments(String schoolId) async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}/assignments'),
+    );
+    return _asMapList(result, 'school assignments');
+  }
+
+  Future<List<Map<String, dynamic>>> schoolTimetable(String schoolId) async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}/timetable'),
+    );
+    return _asMapList(result, 'school timetable');
+  }
+
+  Future<List<Map<String, dynamic>>> maxCodeProjects() async {
+    final result = await _request('GET', AppConfig.backendUri('projects'));
+    return _asMapList(result, 'MAX Code projects');
+  }
+
+  Future<Map<String, dynamic>> maxCodeProject(String projectId) async {
+    final result = await _request(
+      'GET',
+      AppConfig.backendUri('projects/${Uri.encodeComponent(projectId)}'),
+    );
+    return _asMap(result, 'MAX Code project');
+  }
+
+  Future<Map<String, dynamic>> createMaxCodeProject(String name) async {
+    final result = await _request(
+      'POST',
+      AppConfig.backendUri('projects'),
+      body: {'name': name},
+    );
+    return _asMap(result, 'new MAX Code project');
+  }
+
   void dispose() => _client.close();
 }
 
