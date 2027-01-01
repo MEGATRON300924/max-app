@@ -20,9 +20,9 @@ import {
   Share,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
+  Vibration,
   View,
 } from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
@@ -30,6 +30,8 @@ import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
 import {SchoolsScreen, MaxCodeScreen} from './src/screens/FeatureTabs';
+import {MobileSettings} from './src/screens/MobileSettings';
+import {loadMobilePreferences, DEFAULT_MOBILE_PREFERENCES, type MobilePreferences} from './src/services/mobilePreferences';
 import type {ChatAttachment, ChatFileAttachment, ChatMessage, ChatRichBlock, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 import {pickChatImages, takeChatPhoto, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
@@ -117,6 +119,7 @@ function AppRoot(): React.JSX.Element {
   const [canAccessSchools, setCanAccessSchools] = useState(false);
   const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
   const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true, animations: true});
+  const [mobilePreferences, setMobilePreferences] = useState<MobilePreferences>(DEFAULT_MOBILE_PREFERENCES);
   const [tabPreferencesLoaded, setTabPreferencesLoaded] = useState(false);
   const tabVisibilityRef = useRef(tabVisibility);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -124,6 +127,9 @@ function AppRoot(): React.JSX.Element {
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [maxCodeModeEnabled, setMaxCodeModeEnabled] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationSearch, setConversationSearch] = useState('');
+  const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -140,9 +146,6 @@ function AppRoot(): React.JSX.Element {
   const [announcement, setAnnouncement] = useState<Record<string, unknown> | null>(null);
   const [announcementBusy, setAnnouncementBusy] = useState(false);
   const [announcementError, setAnnouncementError] = useState('');
-  const [integrations, setIntegrations] = useState<Array<Record<string, unknown>>>([]);
-  const [integrationsLoading, setIntegrationsLoading] = useState(false);
-  const [integrationsError, setIntegrationsError] = useState('');
   const [promptIndex, setPromptIndex] = useState(0);
   const [welcomePrompts, setWelcomePrompts] = useState<WelcomePrompt[]>(PROMPTS);
   const [selectedWelcomePrompt, setSelectedWelcomePrompt] = useState<WelcomePrompt | null>(null);
@@ -150,24 +153,6 @@ function AppRoot(): React.JSX.Element {
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
-
-  useEffect(() => {
-    if (!user || screen !== 'settings') return;
-    let active = true;
-    setIntegrationsLoading(true);
-    setIntegrationsError('');
-    void maxApi.maxAuthIntegrationCatalog()
-      .then(catalog => {
-        if (!active) return;
-        const items = Array.isArray(catalog.integrations) ? catalog.integrations : [];
-        setIntegrations(items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object')));
-      })
-      .catch(error => {
-        if (active) setIntegrationsError(error instanceof Error ? error.message : 'MAX Auth integrations could not be loaded.');
-      })
-      .finally(() => { if (active) setIntegrationsLoading(false); });
-    return () => { active = false; };
-  }, [screen, user]);
 
   useEffect(() => {
     if (!user) {
@@ -209,6 +194,19 @@ function AppRoot(): React.JSX.Element {
       .finally(() => setAuthLoading(false));
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setMobilePreferences(DEFAULT_MOBILE_PREFERENCES);
+      return () => { active = false; };
+    }
+    void loadMobilePreferences(user.id).then(preferences => {
+      if (active) setMobilePreferences(preferences);
+    });
+    return () => { active = false; };
+  }, [user]);
+
 
   useEffect(() => {
     let active = true;
@@ -387,6 +385,37 @@ function AppRoot(): React.JSX.Element {
     }
   }, [showToast]);
 
+  const openConversationActions = useCallback((item: Conversation) => {
+    Alert.alert(item.title, 'Manage this conversation', [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Rename', onPress: () => { setRenameDraft(item.title); setRenameTarget(item); }},
+      {text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Delete conversation?', 'This permanently deletes this conversation from your MAX chat history.', [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Delete', style: 'destructive', onPress: () => { void (async () => {
+          try {
+            await maxApi.deleteConversation(item.id);
+            setConversations(items => items.filter(value => value.id !== item.id));
+            if (conversationId === item.id) { setConversationId(null); setMessages([]); }
+            showToast('Conversation deleted.');
+          } catch (error) { showToast(error instanceof Error ? error.message : 'Could not delete this conversation.'); }
+        })(); }},
+      ])},
+    ]);
+  }, [conversationId, showToast]);
+
+  const saveConversationRename = useCallback(async () => {
+    const target = renameTarget;
+    const title = renameDraft.trim();
+    if (!target || !title) return;
+    try {
+      await maxApi.renameConversation(target.id, title);
+      setConversations(items => items.map(item => item.id === target.id ? {...item, title} : item));
+      setRenameTarget(null);
+      showToast('Conversation renamed.');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Could not rename this conversation.'); }
+  }, [renameDraft, renameTarget, showToast]);
+
+
   useEffect(() => {
     if (!user || screen !== 'chat' || conversationId) {
       if (!user) setWelcomePrompts(PROMPTS);
@@ -541,6 +570,7 @@ function AppRoot(): React.JSX.Element {
       ? [selectedWelcomePrompt.label, typedContent].filter(Boolean).join('\n')
       : content;
     if (!content || sending || !user) return;
+    if (mobilePreferences.haptics) Vibration.vibrate(12);
 
     setDraft('');
     setSelectedWelcomePrompt(null);
@@ -637,7 +667,7 @@ function AppRoot(): React.JSX.Element {
       setUploadingDocuments(false);
       setActivity(null);
     }
-  }, [conversationId, draft, maxCodeModeEnabled, pickedImages, pickedDocuments, refreshConversations, selectedWelcomePrompt, sending, user]);
+  }, [conversationId, draft, maxCodeModeEnabled, mobilePreferences.haptics, pickedImages, pickedDocuments, refreshConversations, selectedWelcomePrompt, sending, user]);
 
   const addImages = useCallback(async () => {
     if (sending || uploadingImages) return;
@@ -647,14 +677,14 @@ function AppRoot(): React.JSX.Element {
         showToast('Attach up to 3 images per message.');
         return;
       }
-      const selected = await pickChatImages();
+      const selected = await pickChatImages(mobilePreferences.dataSaver);
       const accepted = selected.slice(0, remaining);
       setPickedImages(items => [...items, ...accepted]);
       if (selected.length > remaining) showToast('MAX can analyse up to 3 images in one message.');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not select images.');
     }
-  }, [pickedImages.length, sending, showToast, uploadingImages]);
+  }, [mobilePreferences.dataSaver, pickedImages.length, sending, showToast, uploadingImages]);
 
   const addPhoto = useCallback(async () => {
     if (sending || uploadingImages) return;
@@ -665,12 +695,12 @@ function AppRoot(): React.JSX.Element {
         showToast('Attach up to 3 images per message.');
         return;
       }
-      const captured = await takeChatPhoto();
+      const captured = await takeChatPhoto(mobilePreferences.dataSaver);
       setPickedImages(items => [...items, ...captured].slice(0, 3));
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not open the camera.');
     }
-  }, [pickedImages.length, sending, showToast, uploadingImages]);
+  }, [mobilePreferences.dataSaver, pickedImages.length, sending, showToast, uploadingImages]);
 
   const removePickedImage = useCallback((uri: string) => {
     setPickedImages(items => items.filter(item => item.uri !== uri));
@@ -819,29 +849,18 @@ function AppRoot(): React.JSX.Element {
         </View>
 
         {screen === 'settings' ? (
-          <SettingsScreen
+          <MobileSettings
             user={user}
-            notificationsEnabled={notificationsEnabled}
-            notificationsBusy={notificationsBusy}
             canAccessSchools={canAccessSchools}
             canAccessMaxCode={canAccessMaxCode}
             tabVisibility={tabVisibility}
             onToggleTab={updateTabVisibility}
-            animationsEnabled={tabVisibility.animations}
+            notificationsEnabled={notificationsEnabled}
+            notificationsBusy={notificationsBusy}
             onToggleNotifications={toggleNotifications}
-            integrations={integrations}
-            integrationsLoading={integrationsLoading}
-            integrationsError={integrationsError}
-            onRefreshIntegrations={() => {
-              setIntegrationsLoading(true);
-              setIntegrationsError('');
-              void maxApi.maxAuthIntegrationCatalog()
-                .then(catalog => setIntegrations(Array.isArray(catalog.integrations) ? catalog.integrations.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object')) : []))
-                .catch(error => setIntegrationsError(error instanceof Error ? error.message : 'MAX Auth integrations could not be loaded.'))
-                .finally(() => setIntegrationsLoading(false));
-            }}
-            onBack={() => setScreen('chat')}
             onSignOut={signOut}
+            onPreferencesChange={setMobilePreferences}
+            onBack={() => setScreen('chat')}
           />
         ) : screen === 'schools' ? (
           <SchoolsScreen />
@@ -909,7 +928,7 @@ function AppRoot(): React.JSX.Element {
               />
             )}
 
-            <View style={styles.composerWrap}>
+            <View style={[styles.composerWrap, mobilePreferences.compactComposer && styles.composerWrapCompact]}>
               {pickedImages.length > 0 ? (
                 <View style={styles.attachmentStrip}>
                   {pickedImages.map(image => (
@@ -1096,6 +1115,19 @@ function AppRoot(): React.JSX.Element {
         ) : null}
         {toast ? <View style={styles.toast}><Text style={styles.toastText}>{toast}</Text></View> : null}
 
+        <Modal visible={renameTarget !== null} transparent animationType="fade" onRequestClose={() => setRenameTarget(null)}>
+          <View style={styles.announcementBackdrop}>
+            <View style={styles.announcementCard}>
+              <Text style={styles.announcementTitle}>Rename conversation</Text>
+              <TextInput value={renameDraft} onChangeText={setRenameDraft} autoFocus maxLength={120} placeholder="Conversation name" placeholderTextColor="#778392" style={styles.integrationSearch} />
+              <View style={{flexDirection: 'row', gap: 8}}>
+                <Pressable style={[styles.announcementButton, {flex: 1, backgroundColor: '#28313E'}]} onPress={() => setRenameTarget(null)}><Text style={[styles.announcementButtonText, {color: COLORS.text}]}>Cancel</Text></Pressable>
+                <Pressable style={[styles.announcementButton, {flex: 1}]} onPress={() => void saveConversationRename()}><Text style={styles.announcementButtonText}>Save</Text></Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
         <Modal visible={drawerOpen} animationType="fade" transparent onRequestClose={() => setDrawerOpen(false)}>
           <View style={styles.modalBackdrop}>
             <View style={styles.drawer}>
@@ -1107,15 +1139,17 @@ function AppRoot(): React.JSX.Element {
                 <Text style={styles.newChatText}>＋  New chat</Text>
               </Pressable>
               <Text style={styles.sectionLabel}>RECENT</Text>
+              <TextInput value={conversationSearch} onChangeText={setConversationSearch} placeholder="Search conversations" placeholderTextColor="#778392" style={styles.integrationSearch} autoCapitalize="none" returnKeyType="search" />
               <FlatList
-                data={conversations}
+                data={conversations.filter(item => item.title.toLowerCase().includes(conversationSearch.trim().toLowerCase()))}
                 keyExtractor={item => item.id}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={<Text style={styles.emptyHistory}>Your conversations will appear here.</Text>}
                 renderItem={({item}) => (
                   <Pressable
                     style={[styles.conversationItem, item.id === conversationId && styles.conversationSelected]}
-                    onPress={() => openConversation(item)}>
+                    onPress={() => openConversation(item)}
+                    onLongPress={() => openConversationActions(item)}>
                     <Text numberOfLines={1} style={styles.conversationText}>{item.title}</Text>
                   </Pressable>
                 )}
@@ -1401,179 +1435,18 @@ function MessageBubble({
             ))}
           </View>
         ) : null}
+        {message.content.trim() ? (
+          <View style={styles.messageActionRow}>
+            <Pressable onPress={() => Clipboard.setString(message.content)} style={styles.messageAction}>
+              <Text style={styles.messageActionText}>Copy</Text>
+            </Pressable>
+            <Pressable onPress={() => { void Share.share({message: message.content}).catch(() => undefined); }} style={styles.messageAction}>
+              <Text style={styles.messageActionText}>Share</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
     </View>
-  );
-}
-
-function SettingsScreen({
-  user,
-  onBack,
-  notificationsEnabled,
-  notificationsBusy,
-  onToggleNotifications,
-  canAccessSchools,
-  canAccessMaxCode,
-  tabVisibility,
-  onToggleTab,
-  animationsEnabled,
-  integrations,
-  integrationsLoading,
-  integrationsError,
-  onRefreshIntegrations,
-  onSignOut,
-}: {
-  user: MaxUser;
-  notificationsEnabled: boolean;
-  notificationsBusy: boolean;
-  onToggleNotifications: (enabled: boolean) => void;
-  canAccessSchools: boolean;
-  canAccessMaxCode: boolean;
-  tabVisibility: {schools: boolean; maxCode: boolean; animations: boolean};
-  onToggleTab: (key: 'schools' | 'maxCode' | 'animations', enabled: boolean) => void;
-  animationsEnabled: boolean;
-  integrations: Array<Record<string, unknown>>;
-  integrationsLoading: boolean;
-  integrationsError: string;
-  onRefreshIntegrations: () => void;
-  onBack: () => void;
-  onSignOut: () => void;
-}): React.JSX.Element {
-  const [integrationSearch, setIntegrationSearch] = useState('');
-  const filteredIntegrations = integrations.filter(integration => {
-    const query = integrationSearch.trim().toLowerCase();
-    if (!query) return true;
-    return [integration.name, integration.category, integration.description, integration.provider]
-      .some(value => String(value ?? '').toLowerCase().includes(query));
-  });
-  return (
-    <ScrollView style={styles.settingsScreen} contentContainerStyle={styles.settingsContent}>
-      <View style={styles.settingsHeading}>
-        <Pressable onPress={onBack}><Text style={styles.backText}>‹  Back</Text></Pressable>
-        <Text style={styles.settingsTitle}>Settings</Text>
-      </View>
-      <View style={styles.profileCard}>
-        {user.picture ? (
-          <Image source={{uri: user.picture}} style={styles.profileAvatar} />
-        ) : (
-          <View style={styles.profileAvatarFallback}><Text style={styles.profileAvatarText}>{initials(user.name)}</Text></View>
-        )}
-        <Text style={styles.profileName}>{user.name}</Text>
-        <Text style={styles.accountEmail}>{user.email}</Text>
-      </View>
-      <Text style={styles.sectionLabel}>APPEARANCE</Text>
-      <View style={styles.settingRow}>
-        <View style={styles.settingCopy}>
-          <Text style={styles.settingName}>Animations</Text>
-          <Text style={styles.settingValue}>Enable the animated MAX orb and rotating prompt suggestions.</Text>
-        </View>
-        <Switch value={animationsEnabled} onValueChange={enabled => onToggleTab('animations', enabled)}
-          trackColor={{false: COLORS.border, true: '#315E91'}}
-          thumbColor={animationsEnabled ? COLORS.accent : '#AAB2BD'} />
-      </View>
-      <Text style={styles.sectionLabel}>HOME SCREEN</Text>
-      <Text style={styles.settingsDescription}>Choose which eligible shortcuts appear in your bottom navigation. Hiding a tab does not change your subscription or access.</Text>
-      {canAccessSchools ? (
-        <View style={styles.settingRow}>
-          <View style={styles.settingCopy}>
-            <Text style={styles.settingName}>MAX AI for Schools</Text>
-            <Text style={styles.settingValue}>Show or hide the Schools tab on Home.</Text>
-          </View>
-          <Switch value={tabVisibility.schools} onValueChange={enabled => onToggleTab('schools', enabled)}
-            trackColor={{false: COLORS.border, true: '#315E91'}}
-            thumbColor={tabVisibility.schools ? COLORS.accent : '#AAB2BD'} />
-        </View>
-      ) : null}
-      {canAccessMaxCode ? (
-        <View style={styles.settingRow}>
-          <View style={styles.settingCopy}>
-            <Text style={styles.settingName}>MAX Code</Text>
-            <Text style={styles.settingValue}>Show or hide the MAX Code tab on Home.</Text>
-          </View>
-          <Switch value={tabVisibility.maxCode} onValueChange={enabled => onToggleTab('maxCode', enabled)}
-            trackColor={{false: COLORS.border, true: '#315E91'}}
-            thumbColor={tabVisibility.maxCode ? COLORS.accent : '#AAB2BD'} />
-        </View>
-      ) : null}
-      <Text style={styles.sectionLabel}>NOTIFICATIONS</Text>
-      <View style={styles.settingRow}>
-        <View style={styles.settingCopy}>
-          <Text style={styles.settingName}>Background notifications</Text>
-          <Text style={styles.settingValue}>Keeps an ongoing Android notification visible and may use additional battery.</Text>
-        </View>
-        <Switch value={notificationsEnabled} onValueChange={onToggleNotifications} disabled={notificationsBusy}
-          trackColor={{false: COLORS.border, true: '#315E91'}}
-          thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'} />
-      </View>
-      <Text style={styles.sectionLabel}>VOICE</Text>
-      <View style={styles.settingRow}>
-        <View style={styles.settingCopy}>
-          <Text style={styles.settingName}>Voice</Text>
-          <Text style={styles.settingValue}>Voice provider controls will appear when the integration is connected.</Text>
-        </View>
-        <Text style={styles.comingSoon}>Soon</Text>
-      </View>
-      <View style={styles.integrationHeading}>
-        <View style={styles.settingCopy}>
-          <Text style={styles.sectionLabel}>INTEGRATIONS</Text>
-          <Text style={styles.settingsDescription}>This catalogue is loaded from MAX Auth. New supported services can appear here without an app update.</Text>
-        </View>
-        <Pressable onPress={onRefreshIntegrations} style={styles.integrationRefresh}>
-          <Text style={styles.integrationRefreshText}>Refresh</Text>
-        </Pressable>
-      </View>
-      <TextInput
-        value={integrationSearch}
-        onChangeText={setIntegrationSearch}
-        placeholder="Search integrations"
-        placeholderTextColor="#778392"
-        style={styles.integrationSearch}
-        autoCapitalize="none"
-        returnKeyType="search"
-      />
-      {integrationsLoading ? <ActivityIndicator color={COLORS.accent} style={styles.integrationLoader} /> : null}
-      {integrationsError ? <Text style={styles.errorText}>{integrationsError}</Text> : null}
-      {!integrationsLoading && integrations.length === 0 && !integrationsError ? (
-        <Text style={styles.settingsDescription}>No integrations were returned by MAX Auth.</Text>
-      ) : null}
-      {!integrationsLoading && integrations.length > 0 && filteredIntegrations.length === 0 ? (
-        <Text style={styles.settingsDescription}>No integrations match that search.</Text>
-      ) : null}
-      {filteredIntegrations.map((integration, index) => {
-        const status = String(integration.status ?? 'COMING_SOON');
-        const entitled = integration.entitled === true;
-        const actionable = integration.actionable === true;
-        const access = String(integration.accessLevel ?? 'NONE');
-        const statusLabel = status === 'AVAILABLE'
-          ? actionable ? 'Available' : entitled ? 'Access included' : 'Plan required'
-          : status === 'IN_DEVELOPMENT' ? 'In development' : 'Coming soon';
-        const features = Array.isArray(integration.features) ? integration.features.slice(0, 2) : [];
-        return (
-          <View key={String(integration.id ?? index)} style={styles.integrationCard}>
-            <View style={styles.integrationCardTop}>
-              <View style={styles.integrationCardCopy}>
-                <Text style={styles.integrationName}>{String(integration.name ?? 'Integration')}</Text>
-                <Text style={styles.integrationProvider}>{String(integration.provider ?? '').replace(/_/g, ' ')}</Text>
-              </View>
-              <Text style={[styles.integrationStatus, actionable && styles.integrationStatusReady]}>{statusLabel}</Text>
-            </View>
-            <Text style={styles.integrationDescription}>{String(integration.description ?? '')}</Text>
-            {features.length ? (
-              <Text style={styles.integrationFeatures}>
-                {features.map(feature => feature && typeof feature === 'object' ? String((feature as Record<string, unknown>).name ?? '') : '').filter(Boolean).join(' · ')}
-              </Text>
-            ) : null}
-            <Text style={styles.integrationAccess}>
-              {access === 'FULL' ? 'Full plan access' : access === 'BASIC' ? 'Basic plan access' : 'Not included in current plan'}
-            </Text>
-          </View>
-        );
-      })}
-
-      <Pressable style={styles.signOutButton} onPress={onSignOut}>
-        <Text style={styles.signOutText}>Sign out</Text>
-      </Pressable>
-    </ScrollView>
   );
 }
 
@@ -1658,6 +1531,9 @@ const styles = StyleSheet.create({
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
   assistantBubble: {backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, borderTopLeftRadius: 0},
   messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
+  messageActionRow: {flexDirection: 'row', gap: 14, marginTop: 8},
+  messageAction: {paddingVertical: 3, paddingHorizontal: 2},
+  messageActionText: {fontSize: 10, color: COLORS.muted, fontWeight: '600'},
   codeCard: {marginTop: 10, marginBottom: 6, borderWidth: 1, borderColor: '#30343D', borderRadius: 12, backgroundColor: '#111318', overflow: 'hidden'},
   codeCardHeader: {height: 38, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#1B1E25', borderBottomWidth: 1, borderBottomColor: '#30343D'},
   codeLanguage: {fontSize: 10, letterSpacing: 1, color: COLORS.muted, fontWeight: '700'},
@@ -1697,6 +1573,7 @@ const styles = StyleSheet.create({
   activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 16, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#202024', backgroundColor: '#0B0B0F'},
+  composerWrapCompact: {paddingTop: 4, paddingBottom: 4},
   attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
   documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},
   pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},

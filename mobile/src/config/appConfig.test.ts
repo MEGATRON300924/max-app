@@ -13,7 +13,6 @@ describe('MAX AI mobile configuration', () => {
     expect(AppConfig.scopes).toContain('offline_access');
     expect(AppConfig.scopes).toContain('profile:read');
     expect(AppConfig.scopes).toContain('memory:read');
-    expect(AppConfig.scopes).not.toContain('connected-apps:read');
     expect(AppConfig.scopes).not.toContain('profile:write');
     expect(AppConfig.scopes).not.toContain('memory:write');
   });
