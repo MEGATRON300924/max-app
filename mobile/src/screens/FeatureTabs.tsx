@@ -222,18 +222,339 @@ export function MaxCodeScreen(): React.JSX.Element {
   const [selectedProject, setSelectedProject] = useState<JsonMap | null>(null);
   const [projectFiles, setProjectFiles] = useState<JsonMap[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [catalog, setCatalog] = useState<JsonMap | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    const [projectResult, catalogResult] = await Promise.allSettled([
+      maxApi.maxCodeProjects(),
+      maxApi.maxCodeCatalog(),
+    ]);
+    if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
+    else setError(projectResult.reason instanceof Error ? projectResult.reason.message : 'Could not load MAX Code projects.');
+    if (catalogResult.status === 'fulfilled') setCatalog(catalogResult.value);
+    else if (projectResult.status === 'fulfilled') setError(catalogResult.reason instanceof Error ? catalogResult.reason.message : 'Could not load MAX Code plan information.');
+    setLoading(false);
+  }, []);
+
+  const startCheckout = useCallback(async (product: 'STANDALONE' | 'ADDON') => {
+    if (checkoutBusy) return;
+    setCheckoutBusy(product);
+    setError('');
     try {
-      setProjects(await maxApi.maxCodeProjects());
+      const checkout = await maxApi.maxCodeCheckout(product);
+      const url = textValue(checkout.authorizationUrl);
+      if (!url) throw new Error('MAX Auth did not return a checkout link. Please try again later.');
+      await Linking.openURL(url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load MAX Code projects.');
+      setError(cause instanceof Error ? cause.message : 'Could not start MAX Code checkout.');
     } finally {
-      setLoading(false);
+      setCheckoutBusy('');
+    }
+  }, [checkoutBusy]);
+
+  const currency = textValue(catalog?.currency, 'USD');
+  const products = Array.isArray(catalog?.products) ? catalog.products.map(mapValue) : [];
+  const usage = mapValue(catalog?.usage);
+  const activeSubscription = mapValue(catalog?.activeSubscription);
+  const usageLimit = Number(usage.limit ?? usage.allowance ?? 0);
+  const usageUsed = Number(usage.used ?? usage.consumed ?? 0);
+  const usagePercent = usageLimit > 0 ? Math.max(0, Math.min(100, usageUsed / usageLimit * 100)) : 0;
+  const formatPrice = (value: unknown) => {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return 'Price unavailable';
+    return currency === 'NGN'
+      ? '₦' + amount.toLocaleString('en-NG')
+      : '
+
+  useEffect(() => { void load(); }, [load]);
+
+  const createProject = useCallback(async () => {
+    const name = projectName.trim();
+    if (!name || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await maxApi.createMaxCodeProject(name);
+      setProjectName('');
+      setCreateOpen(false);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof MaxApiError ? cause.message : cause instanceof Error ? cause.message : 'Could not create this project.');
+    } finally {
+      setSaving(false);
+    }
+  }, [load, projectName, saving]);
+
+  const openProject = useCallback(async (project: JsonMap) => {
+    const id = textValue(project.id);
+    if (!id) return;
+    setDetailLoading(true);
+    try {
+      const detail = await maxApi.maxCodeProject(id);
+      const files = Array.isArray(detail.files) ? detail.files.map(mapValue) : [];
+      setProjectFiles(files);
+      setSelectedProject({...project, ...detail});
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not open this project.');
+    } finally {
+      setDetailLoading(false);
     }
   }, []);
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.screenContent}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={palette.accent} />}>
+        <View style={styles.pageHeading}>
+          <View style={styles.codeMark}><Text style={styles.codeMarkText}>{'</>'}</Text></View>
+          <View style={styles.pageHeadingCopy}>
+            <Text style={styles.pageTitle}>MAX Code</Text>
+            <Text style={styles.pageSubtitle}>Your development projects</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Create project"
+            style={styles.addButton} onPress={() => setCreateOpen(true)}>
+            <Text style={styles.addButtonText}>＋</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.planSummaryCard}>
+          <View style={styles.planSummaryTop}>
+            <View style={styles.projectCopy}>
+              <Text style={styles.planEyebrow}>YOUR MAX CODE PLAN</Text>
+              <Text style={styles.planSummaryTitle}>
+                {catalog?.maxOneIncluded === true ? 'Included with MAX One' : activeSubscription.status ? 'MAX Code · ' + textValue(activeSubscription.status).replace(/_/g, ' ').toLowerCase() : 'MAX Code access'}
+              </Text>
+              <Text style={styles.planSummaryMeta}>
+                {usageLimit > 0 ? usageUsed.toLocaleString() + ' of ' + usageLimit.toLocaleString() + ' monthly requests used' : 'Your coding usage and subscription are managed by MAX Auth.'}
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setPlanOpen(true)} style={styles.planViewButton}>
+              <Text style={styles.planViewButtonText}>Plans</Text>
+            </Pressable>
+          </View>
+          {usageLimit > 0 ? (
+            <View style={styles.usageTrack}><View style={[styles.usageFill, {width: usagePercent + '%'}]} /></View>
+          ) : null}
+          <Text style={styles.planFootnote}>
+            {catalog?.maxOneIncluded === true ? 'No separate MAX Code subscription is required.' : activeSubscription.status ? 'Billing and cancellation are controlled securely by MAX Auth.' : 'Choose a plan to activate your MAX Code allowance.'}
+          </Text>
+        </View>
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {loading ? <ActivityIndicator color={palette.accent} style={styles.loader} /> : null}
+        {!loading && projects.length === 0 ? (
+          <View style={styles.emptyPanel}>
+            <Text style={styles.codeEmptyGlyph}>{'</>'}</Text>
+            <Text style={styles.emptyTitle}>No projects yet</Text>
+            <Text style={styles.emptyDescription}>Create a project to start building with MAX Code.</Text>
+            <Pressable style={styles.primaryAction} onPress={() => setCreateOpen(true)}>
+              <Text style={styles.primaryActionText}>Create project</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {projects.map((project, index) => (
+          <Pressable key={textValue(project.id, String(index))} onPress={() => void openProject(project)}
+            style={styles.projectCard}>
+            <View style={styles.projectIcon}><Text style={styles.projectIconText}>{'</>'}</Text></View>
+            <View style={styles.projectCopy}>
+              <Text style={styles.projectName}>{textValue(project.name, 'Untitled project')}</Text>
+              <Text style={styles.projectMeta}>
+                {textValue(project.fileCount, '0')} files · Updated {textValue(project.lastActivityAt ?? project.updatedAt, 'recently')}
+              </Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <Modal visible={createOpen} transparent animationType="fade" onRequestClose={() => setCreateOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.dialog}>
+            <Text style={styles.dialogTitle}>New MAX Code project</Text>
+            <TextInput value={projectName} onChangeText={setProjectName}
+              placeholder="Project name" placeholderTextColor={palette.muted}
+              maxLength={100} autoFocus style={styles.projectInput} />
+            <View style={styles.dialogActions}>
+              <Pressable onPress={() => setCreateOpen(false)} style={styles.secondaryAction}>
+                <Text style={styles.secondaryActionText}>Cancel</Text>
+              </Pressable>
+              <Pressable disabled={!projectName.trim() || saving} onPress={() => void createProject()}
+                style={[styles.primaryAction, (!projectName.trim() || saving) && styles.disabledAction]}>
+                {saving ? <ActivityIndicator color="#08111D" /> : <Text style={styles.primaryActionText}>Create</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={planOpen} transparent animationType="slide" onRequestClose={() => setPlanOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.planSheet}>
+            <View style={styles.sheetHeading}>
+              <View style={styles.projectCopy}>
+                <Text style={styles.dialogTitle}>MAX Code plans</Text>
+                <Text style={styles.pageSubtitle}>Secure subscriptions powered by MAX Auth</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close plans" onPress={() => setPlanOpen(false)}>
+                <Text style={styles.closeButton}>×</Text>
+              </Pressable>
+            </View>
+            {catalog?.maxOneIncluded === true ? (
+              <View style={styles.planOption}>
+                <Text style={styles.planOptionTitle}>MAX One</Text>
+                <Text style={styles.planOptionPrice}>Included</Text>
+                <Text style={styles.planOptionDescription}>MAX Code access is already included with your MAX One subscription.</Text>
+              </View>
+            ) : (
+              products.map((product, index) => {
+                const code = textValue(product.code);
+                const available = product.available === true;
+                return (
+                  <View key={code || String(index)} style={styles.planOption}>
+                    <View style={styles.planOptionHeader}>
+                      <View style={styles.projectCopy}>
+                        <Text style={styles.planOptionTitle}>{textValue(product.name, code === 'ADDON' ? 'MAX Code add-on' : 'MAX Code')}</Text>
+                        <Text style={styles.planOptionPrice}>{formatPrice(product.price)}<Text style={styles.planOptionPeriod}> / month</Text></Text>
+                      </View>
+                      <Text style={styles.planAllowance}>{Number(product.allowance || 0).toLocaleString()} requests</Text>
+                    </View>
+                    <Text style={styles.planOptionDescription}>
+                      {code === 'ADDON' ? 'For eligible Student, Plus, Pro and Ultra subscriptions.' : 'Standalone MAX Code access, independent of your main MAX plan.'}
+                    </Text>
+                    {available ? (
+                      <Pressable disabled={Boolean(checkoutBusy)} onPress={() => void startCheckout(code === 'ADDON' ? 'ADDON' : 'STANDALONE')}
+                        style={[styles.primaryAction, checkoutBusy && styles.disabledAction]}>
+                        {checkoutBusy === code ? <ActivityIndicator color="#08111D" /> : <Text style={styles.primaryActionText}>Continue to secure checkout</Text>}
+                      </Pressable>
+                    ) : (
+                      <Text style={styles.planUnavailable}>{activeSubscription.status ? 'An active or pending MAX Code subscription already exists.' : 'This option is not available for your current MAX plan.'}</Text>
+                    )}
+                  </View>
+                );
+              })
+            )}
+            <Text style={styles.planLegal}>Prices and eligibility are supplied by MAX Auth for your account region. Payments are verified by the billing provider; access is not granted by the app itself.</Text>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={selectedProject !== null} transparent animationType="slide"
+        onRequestClose={() => setSelectedProject(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.projectSheet}>
+            <View style={styles.sheetHeading}>
+              <View style={styles.projectCopy}>
+                <Text style={styles.dialogTitle}>{textValue(selectedProject?.name, 'Project')}</Text>
+                <Text style={styles.pageSubtitle}>{projectFiles.length} project files</Text>
+              </View>
+              <Pressable onPress={() => setSelectedProject(null)}><Text style={styles.closeButton}>×</Text></Pressable>
+            </View>
+            {detailLoading ? <ActivityIndicator color={palette.accent} /> : null}
+            {projectFiles.length === 0 ? <EmptyLine>No source files have been added yet.</EmptyLine> :
+              <ScrollView style={styles.fileList}>
+                {projectFiles.slice(0, 50).map((file, index) => (
+                  <View key={textValue(file.id, String(index))} style={styles.fileRow}>
+                    <Text style={styles.fileGlyph}>▤</Text>
+                    <View style={styles.projectCopy}>
+                      <Text style={styles.fileName}>{textValue(file.path, 'Project file')}</Text>
+                      <Text style={styles.feedMeta}>{textValue(file.mimeType)}</Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {flex: 1, backgroundColor: palette.background},
+  screenContent: {paddingHorizontal: 16, paddingTop: 18, paddingBottom: 30, flexGrow: 1},
+  pageHeading: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18},
+  pageHeadingCopy: {flex: 1},
+  pageTitle: {color: palette.text, fontSize: 21, fontWeight: '800'},
+  pageSubtitle: {color: palette.muted, fontSize: 12, marginTop: 4},
+  schoolPanel: {backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 14, marginBottom: 15},
+  schoolHeading: {flexDirection: 'row', alignItems: 'center', marginBottom: 18, gap: 11},
+  schoolLogo: {width: 42, height: 42, borderRadius: 10},
+  schoolLogoFallback: {width: 42, height: 42, alignItems: 'center', justifyContent: 'center'},
+  schoolHeadingCopy: {flex: 1},
+  schoolName: {color: palette.text, fontSize: 15, fontWeight: '700'},
+  schoolRole: {color: palette.muted, fontSize: 10, marginTop: 3},
+  verifiedMark: {color: palette.accent, fontSize: 19, fontWeight: '800'},
+  sectionHeading: {flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 8},
+  sectionTitle: {color: palette.text, fontSize: 13, fontWeight: '700'},
+  count: {color: palette.muted, fontSize: 10},
+  feedCard: {backgroundColor: palette.raised, borderRadius: 10, padding: 11, marginBottom: 8},
+  feedTitle: {color: palette.text, fontSize: 12, fontWeight: '700'},
+  feedDetail: {color: '#C2C8D1', fontSize: 11, lineHeight: 16, marginTop: 4},
+  feedMeta: {color: palette.muted, fontSize: 10, marginTop: 4},
+  emptyLine: {color: palette.muted, fontSize: 11, paddingVertical: 7},
+  emptyPanel: {flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border, marginTop: 8},
+  emptyTitle: {color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 14, textAlign: 'center'},
+  emptyDescription: {color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8},
+  errorText: {color: palette.danger, fontSize: 12, marginBottom: 12},
+  codeMark: {width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#202B43'},
+  codeMarkText: {color: palette.accent, fontSize: 17, fontWeight: '800'},
+  addButton: {width: 38, height: 38, borderRadius: 12, backgroundColor: palette.raised, alignItems: 'center', justifyContent: 'center'},
+  addButtonText: {color: palette.text, fontSize: 24, lineHeight: 26},
+  loader: {marginTop: 42},
+  codeEmptyGlyph: {color: palette.accent, fontSize: 42, fontWeight: '700'},
+  primaryAction: {backgroundColor: palette.accent, borderRadius: 11, paddingHorizontal: 15, paddingVertical: 11, alignItems: 'center', justifyContent: 'center', marginTop: 15},
+  primaryActionText: {color: '#08111D', fontSize: 12, fontWeight: '800'},
+  planSummaryCard: {backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14, marginBottom: 18},
+  planSummaryTop: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  planEyebrow: {fontSize: 9, letterSpacing: 1.2, color: palette.muted, fontWeight: '800', marginBottom: 5},
+  planSummaryTitle: {fontSize: 15, color: palette.text, fontWeight: '800'},
+  planSummaryMeta: {fontSize: 11, color: palette.muted, marginTop: 5},
+  planViewButton: {paddingHorizontal: 13, paddingVertical: 9, borderRadius: 10, backgroundColor: '#202B43'},
+  planViewButtonText: {fontSize: 11, color: palette.accent, fontWeight: '800'},
+  usageTrack: {height: 5, borderRadius: 5, backgroundColor: palette.raised, overflow: 'hidden', marginTop: 14},
+  usageFill: {height: 5, borderRadius: 5, backgroundColor: palette.accent},
+  planFootnote: {fontSize: 10, lineHeight: 15, color: palette.muted, marginTop: 10},
+  planSheet: {maxHeight: '88%', backgroundColor: palette.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: palette.border},
+  planOption: {backgroundColor: palette.raised, borderRadius: 13, borderWidth: 1, borderColor: palette.border, padding: 13, marginBottom: 10},
+  planOptionHeader: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  planOptionTitle: {fontSize: 14, color: palette.text, fontWeight: '800'},
+  planOptionPrice: {fontSize: 21, color: palette.text, fontWeight: '800', marginTop: 7},
+  planOptionPeriod: {fontSize: 11, color: palette.muted, fontWeight: '500'},
+  planAllowance: {fontSize: 10, color: palette.accent, fontWeight: '800'},
+  planOptionDescription: {fontSize: 11, lineHeight: 16, color: palette.muted, marginTop: 8},
+  planUnavailable: {fontSize: 10, color: palette.muted, marginTop: 12},
+  planLegal: {fontSize: 10, lineHeight: 15, color: palette.muted, marginTop: 5},
+  projectCard: {flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 14, marginBottom: 9},
+  projectIcon: {width: 40, height: 40, borderRadius: 12, backgroundColor: '#202B43', alignItems: 'center', justifyContent: 'center'},
+  projectIconText: {color: palette.accent, fontSize: 14, fontWeight: '800'},
+  projectCopy: {flex: 1},
+  projectName: {color: palette.text, fontSize: 13, fontWeight: '700'},
+  projectMeta: {color: palette.muted, fontSize: 10, marginTop: 5},
+  chevron: {color: palette.muted, fontSize: 24},
+  modalBackdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.66)', justifyContent: 'center', padding: 20},
+  dialog: {backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border, padding: 18},
+  dialogTitle: {color: palette.text, fontSize: 17, fontWeight: '800'},
+  projectInput: {color: palette.text, backgroundColor: palette.raised, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, marginTop: 15},
+  dialogActions: {flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 8},
+  secondaryAction: {paddingHorizontal: 12, paddingVertical: 11, marginTop: 15},
+  secondaryActionText: {color: palette.muted, fontSize: 12, fontWeight: '600'},
+  disabledAction: {opacity: 0.5},
+  projectSheet: {maxHeight: '78%', backgroundColor: palette.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: palette.border},
+  sheetHeading: {flexDirection: 'row', alignItems: 'center', marginBottom: 16},
+  closeButton: {fontSize: 28, color: palette.muted, paddingHorizontal: 8},
+  fileList: {maxHeight: 420},
+  fileRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border, gap: 10},
+  fileGlyph: {color: palette.accent, fontSize: 18},
+  fileName: {color: palette.text, fontSize: 12, fontWeight: '600'},
+});
+ + amount.toFixed(2);
+  };
 
   useEffect(() => { void load(); }, [load]);
 
