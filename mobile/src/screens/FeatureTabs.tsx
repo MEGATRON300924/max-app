@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -107,7 +108,7 @@ export function SchoolsScreen(): React.JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [widget.api]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -138,6 +139,10 @@ export function SchoolsScreen(): React.JSX.Element {
           <Text style={styles.emptyDescription}>
             Your account has Schools access, but it is not currently an active member of a school. Join a school or accept an invitation to see its updates here.
           </Text>
+          <Pressable style={styles.primaryAction}
+            onPress={() => { void Linking.openURL('https://schools.max-ai.name.ng').catch(() => setError('Could not open MAX AI for Schools.')); }}>
+            <Text style={styles.primaryActionText}>Open MAX AI for Schools</Text>
+          </Pressable>
         </View>
       ) : null}
 
