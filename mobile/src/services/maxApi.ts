@@ -503,6 +503,7 @@ export class MaxApi {
     imageContext = '',
     documentContext = '',
     cloudFiles: Array<{id: string; name: string; mimeType: string; sizeBytes: number}> = [],
+    codingMode = false,
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       void (async () => {
@@ -588,7 +589,7 @@ export class MaxApi {
             xhr.onerror = () => reject(new MaxApiError('Network error while contacting MAX.'));
             xhr.ontimeout = () => reject(new MaxApiError('MAX took too long to respond. Please try again.'));
             xhr.onabort = () => reject(new MaxApiError('The MAX request was cancelled.'));
-            xhr.send(JSON.stringify({content, attachmentIds, imageContext, documentContext, cloudFiles}));
+            xhr.send(JSON.stringify({content, attachmentIds, imageContext, documentContext, cloudFiles, codingMode}));
           };
 
           sendWithToken(initialToken, true);
