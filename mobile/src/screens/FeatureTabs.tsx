@@ -296,7 +296,8 @@ export function MaxCodeScreen(): React.JSX.Element {
   }, [checkoutBusy]);
 
   const accountCountry = textValue(catalog?.country).toUpperCase();
-  const currency = textValue(catalog?.currency, accountCountry === 'NG' ? 'NGN' : 'USD').toUpperCase();
+  const returnedCurrency = textValue(catalog?.currency, 'USDC').toUpperCase();
+  const currency = accountCountry === 'NG' || returnedCurrency === 'NGN' ? 'NGN' : returnedCurrency;
   const products = Array.isArray(catalog?.products) ? catalog.products.map(mapValue) : [];
   const usage = mapValue(catalog?.usage);
   const activeSubscription = mapValue(catalog?.activeSubscription);
