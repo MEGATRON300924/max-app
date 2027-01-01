@@ -238,7 +238,7 @@ export class MaxApi {
   }
 
   async accountProfile(): Promise<JsonMap> {
-    return asMap(await this.authRequest('auth/me'));
+    return asMap(await this.authRequest('oauth/userinfo'));
   }
 
   async maxAuthIntegrationCatalog(): Promise<JsonMap> {
