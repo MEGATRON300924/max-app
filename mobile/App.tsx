@@ -139,7 +139,7 @@ function AppRoot(): React.JSX.Element {
   const [orbUnavailable, setOrbUnavailable] = useState(false);
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
   useEffect(() => {
     const unsubscribe = maxAuth.subscribe(setUser);
