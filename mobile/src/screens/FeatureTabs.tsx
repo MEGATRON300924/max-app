@@ -439,7 +439,7 @@ export function MaxCodeScreen(): React.JSX.Element {
         contentContainerStyle={styles.screenContent}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={palette.accent} />}>
         <View style={styles.pageHeading}>
-          <View style={styles.codeMark}><Text style={styles.codeMarkText}>{'</>'}</Text></View>
+          <View style={styles.codeMark}><MaxCodeLogo width={25} height={25} /></View>
           <View style={styles.pageHeadingCopy}>
             <Text style={styles.pageTitle}>MAX Code</Text>
             <Text style={styles.pageSubtitle}>Your development projects</Text>
