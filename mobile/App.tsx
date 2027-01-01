@@ -459,7 +459,11 @@ function AppRoot(): React.JSX.Element {
   }, [showToast]);
 
   const sendMessage = useCallback(async (value?: string) => {
-    const content = [selectedWelcomePrompt?.prompt, value ?? draft].filter(Boolean).join('\n\n').trim() || (pickedImages.length ? 'Please analyse the attached image.' : pickedDocuments.length ? 'Please review the attached document(s).' : '');
+    const typedContent = (value ?? draft).trim();
+    const content = [selectedWelcomePrompt?.prompt, typedContent].filter(Boolean).join('\n\n').trim() || (pickedImages.length ? 'Please analyse the attached image.' : pickedDocuments.length ? 'Please review the attached document(s).' : '');
+    const displayContent = selectedWelcomePrompt
+      ? [selectedWelcomePrompt.label, typedContent].filter(Boolean).join('\n')
+      : content;
     if (!content || sending || !user) return;
 
     setDraft('');
@@ -504,6 +508,7 @@ function AppRoot(): React.JSX.Element {
         id: makeId(),
         role: 'user',
         content,
+        displayContent,
         createdAt: new Date().toISOString(),
         attachments: uploadedAttachments,
         files: uploadedFiles.map(file => ({id: file.id, name: file.name, type: file.type, sizeBytes: file.sizeBytes})),
@@ -857,6 +862,7 @@ function AppRoot(): React.JSX.Element {
               ) : null}
               {selectedWelcomePrompt ? (
                 <View style={styles.selectedPromptChip}>
+                  <UiIcon name={selectedWelcomePrompt.icon === 'spark' ? 'spark' : selectedWelcomePrompt.icon === 'globe' ? 'globe' : selectedWelcomePrompt.icon === 'home' ? 'home' : selectedWelcomePrompt.icon === 'code' ? 'code' : selectedWelcomePrompt.icon === 'learn' ? 'bulb' : 'music'} size={14} color="#9DBBFF" />
                   <Text numberOfLines={1} style={styles.selectedPromptText}>{selectedWelcomePrompt.label}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel="Remove selected prompt" onPress={() => setSelectedWelcomePrompt(null)} style={styles.selectedPromptRemove}>
                     <Text style={styles.removePickedImageText}>×</Text>
@@ -1266,7 +1272,7 @@ function MessageBubble({
       <View style={[styles.messageBubble, isUser ? styles.userBubble : styles.assistantBubble]}>
         {message.content ? (
           isUser ? (
-            <Text selectable style={styles.messageText}>{message.content}</Text>
+            <Text selectable style={styles.messageText}>{message.displayContent ?? message.content}</Text>
           ) : quiz ? (
             <View style={styles.quizInlineCard}>
               <Markdown style={markdownStyles}>{quiz.prompt}</Markdown>
