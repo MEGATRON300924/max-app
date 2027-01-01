@@ -119,7 +119,7 @@ function AppRoot(): React.JSX.Element {
   const [canAccessSchools, setCanAccessSchools] = useState(false);
   const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
   const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true, animations: true});
-  const [mobilePreferences, setMobilePreferences] = useState<MobilePreferences>({animations: true, haptics: true, dataSaver: false, compactComposer: false});
+  const [mobilePreferences, setMobilePreferences] = useState<MobilePreferences>({haptics: true, dataSaver: false, compactComposer: false});
   const [tabPreferencesLoaded, setTabPreferencesLoaded] = useState(false);
   const tabVisibilityRef = useRef(tabVisibility);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -146,9 +146,6 @@ function AppRoot(): React.JSX.Element {
   const [announcement, setAnnouncement] = useState<Record<string, unknown> | null>(null);
   const [announcementBusy, setAnnouncementBusy] = useState(false);
   const [announcementError, setAnnouncementError] = useState('');
-  const [integrations, setIntegrations] = useState<Array<Record<string, unknown>>>([]);
-  const [integrationsLoading, setIntegrationsLoading] = useState(false);
-  const [integrationsError, setIntegrationsError] = useState('');
   const [promptIndex, setPromptIndex] = useState(0);
   const [welcomePrompts, setWelcomePrompts] = useState<WelcomePrompt[]>(PROMPTS);
   const [selectedWelcomePrompt, setSelectedWelcomePrompt] = useState<WelcomePrompt | null>(null);
@@ -156,24 +153,6 @@ function AppRoot(): React.JSX.Element {
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
-
-  useEffect(() => {
-    if (!user || screen !== 'settings') return;
-    let active = true;
-    setIntegrationsLoading(true);
-    setIntegrationsError('');
-    void maxApi.maxAuthIntegrationCatalog()
-      .then(catalog => {
-        if (!active) return;
-        const items = Array.isArray(catalog.integrations) ? catalog.integrations : [];
-        setIntegrations(items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object')));
-      })
-      .catch(error => {
-        if (active) setIntegrationsError(error instanceof Error ? error.message : 'MAX Auth integrations could not be loaded.');
-      })
-      .finally(() => { if (active) setIntegrationsLoading(false); });
-    return () => { active = false; };
-  }, [screen, user]);
 
   useEffect(() => {
     if (!user) {
