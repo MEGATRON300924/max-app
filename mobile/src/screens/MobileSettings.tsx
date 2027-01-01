@@ -136,6 +136,14 @@ export function MobileSettings({
   }, []);
 
   const tier = String(subscription.tier ?? map(subscription.plan).tier ?? profile.tier ?? 'FREE').toUpperCase();
+  const currentSubscription = map(subscription.subscription);
+  const subscriptionStatus = String(currentSubscription.status ?? subscription.source ?? 'managed by MAX Auth').replace(/_/g, ' ').toLowerCase();
+  const periodEnd = typeof currentSubscription.currentPeriodEnd === 'string'
+    ? new Date(currentSubscription.currentPeriodEnd)
+    : null;
+  const periodEndLabel = periodEnd && !Number.isNaN(periodEnd.getTime())
+    ? periodEnd.toLocaleDateString()
+    : '';
   const emailVerified = profile.emailVerified === true || profile.email_verified === true;
 
   return (
@@ -164,7 +172,8 @@ export function MobileSettings({
         <Text style={styles.rowTitle}>Subscription</Text>
         <Text style={styles.rowHint}>Your current plan is managed securely by MAX Auth. Plan changes and billing details are handled in MAX Account Center.</Text>
         <Text style={styles.rowHint}>Profile edits, password and security controls, email verification, and account deletion are managed there too.</Text>
-        <Text style={[styles.integrationMeta, {marginTop: 9}]}>Current tier: {tier}</Text>
+        <Text style={[styles.integrationMeta, {marginTop: 9}]}>Current tier: {tier} · Status: {subscriptionStatus}</Text>
+        {periodEndLabel ? <Text style={styles.integrationMeta}>{currentSubscription.cancelAtPeriodEnd === true ? 'Access ends' : 'Current period ends'}: {periodEndLabel}</Text> : null}
       </View>
 
       <Text style={styles.section}>CONNECTED APPS</Text>
