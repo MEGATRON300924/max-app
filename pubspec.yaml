@@ -36,6 +36,7 @@ flutter:
     - assets/max-intro.mp3
     - assets/max-orb.webm
     - assets/max-ai-icon.png
+    - assets/icons/
 flutter_launcher_icons:
   android: true
   ios: false
