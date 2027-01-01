@@ -207,6 +207,22 @@ export function MobileSettings({
         <Text style={[styles.integrationMeta, {marginTop: 9}]}>Current tier: {tier}</Text>
       </View>
 
+      <Text style={styles.section}>LINKED ACCOUNTS</Text>
+      {accounts.map(account => (
+        <View key={String(account.id)} style={styles.card}>
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+            <View style={styles.rowCopy}>
+              <Text style={styles.rowTitle}>{String(account.provider ?? 'Connected service').replace(/_/g, ' ')}</Text>
+              <Text style={styles.rowHint}>Status: {String(account.status ?? 'connected').replace(/_/g, ' ').toLowerCase()}</Text>
+            </View>
+            <Pressable disabled={busyAccount === String(account.id)} onPress={() => unlink(account)} style={styles.action}>
+              {busyAccount === String(account.id) ? <ActivityIndicator color="#C6DCFA" size="small" /> : <Text style={styles.actionText}>Disconnect</Text>}
+            </Pressable>
+          </View>
+        </View>
+      ))}
+      {!loading && accounts.length === 0 ? <Text style={styles.empty}>No external accounts are linked yet.</Text> : null}
+
       <Text style={styles.section}>CONNECTED APPS</Text>
       <Text style={styles.rowHint}>Connection status is read from MAX Auth. Disconnecting revokes the saved provider connection; available services depend on your plan and granted permissions.</Text>
       <TextInput value={search} onChangeText={setSearch} placeholder="Search connected apps" placeholderTextColor="#778392" style={styles.search} autoCapitalize="none" />
@@ -218,7 +234,6 @@ export function MobileSettings({
         const actionable = item.actionable === true;
         const status = connected ? 'Connected' : String(item.status ?? 'COMING_SOON').replace(/_/g, ' ').toLowerCase();
         const access = String(item.accessLevel ?? 'NONE');
-        const linked = linkedFor(provider);
         return (
           <View key={id} style={styles.card}>
             <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
@@ -229,17 +244,6 @@ export function MobileSettings({
               <Text style={styles.status}>{status}</Text>
             </View>
             {item.description ? <Text style={styles.rowHint}>{String(item.description)}</Text> : null}
-            {linked.map(account => (
-              <View key={String(account.id)} style={[styles.row, {borderBottomWidth: 0}]}>
-                <View style={styles.rowCopy}>
-                  <Text style={styles.rowTitle}>Linked account</Text>
-                  <Text style={styles.rowHint}>Status: {String(account.status ?? 'connected')}</Text>
-                </View>
-                <Pressable disabled={busyAccount === String(account.id)} onPress={() => unlink(account)} style={styles.action}>
-                  {busyAccount === String(account.id) ? <ActivityIndicator color="#C6DCFA" size="small" /> : <Text style={styles.actionText}>Disconnect</Text>}
-                </Pressable>
-              </View>
-            ))}
             {!connected && actionable ? (
               <View style={{gap: 8}}>
                 <Text style={styles.rowHint}>Connection setup is managed securely by MAX Auth.</Text>
