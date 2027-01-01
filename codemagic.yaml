@@ -47,6 +47,34 @@ workflows:
           PY
       - name: Resolve Flutter packages
         script: flutter pub get
+      - name: Align flutter_appauth compile SDK with AndroidX requirements
+        script: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          pub_cache = Path(os.environ.get("PUB_CACHE", Path.home() / ".pub-cache"))
+          candidates = list(pub_cache.glob("hosted/pub.dev/flutter_appauth-*/android/build.gradle"))
+          if not candidates:
+              raise SystemExit("flutter_appauth Android Gradle file was not found in PUB_CACHE")
+          for gradle in candidates:
+              content = gradle.read_text()
+              updated, count = re.subn(
+                  r'(compileSdkVersion\\s+|compileSdk\\s*=\\s*)31\\b',
+                  r'\\g<1>36',
+                  content,
+              )
+              if count == 0 and not re.search(r'compileSdkVersion\\s+|compileSdk\\s*=', content):
+                  raise SystemExit(f"Could not locate compileSdk declaration in {gradle}")
+              if count:
+                  gradle.write_text(updated)
+              final = gradle.read_text()
+              match = re.search(r'compileSdkVersion\\s+(\\d+)|compileSdk\\s*=\\s*(\\d+)', final)
+              if not match or int(next(value for value in match.groups() if value)) < 34:
+                  raise SystemExit(f"flutter_appauth compile SDK is still below 34: {gradle}")
+              print(f"Verified flutter_appauth compile SDK >= 34: {gradle}")
+          PY
       - name: Validate MAX Auth OAuth client
         script: python3 tool/validate_oauth_client.py
       - name: Check Dart formatting
