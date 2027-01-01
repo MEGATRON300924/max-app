@@ -724,7 +724,7 @@ function AppRoot(): React.JSX.Element {
             <UiIcon name="menu" size={25} color="#D7D7DC" />
           </Pressable>
           <View style={styles.headerBrand}>
-            {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+            {orbUnavailable ? <Image source={{uri: 'https://chat.max-ai.name.ng/favicon2.png'}} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/favicon2.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
             <Text style={styles.headerTitle}>MAX AI</Text>
           </View>
           <View style={styles.headerRight}>
@@ -774,7 +774,7 @@ function AppRoot(): React.JSX.Element {
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.welcomeIntro}>
-                  {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+                  {orbUnavailable ? <Image source={{uri: 'https://chat.max-ai.name.ng/favicon2.png'}} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/favicon2.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
                   <Text style={styles.welcomeEyebrow} accessibilityLabel="The Max AI Ecosystem">
                     <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
