@@ -7,13 +7,20 @@ export interface ChatFileAttachment {
   sizeBytes: number;
 }
 
+export interface ChatRichBlock {
+  type: string;
+  [key: string]: unknown;
+}
+
 export interface ChatMessage {
   id: string;
+  serverMessageId?: string;
   role: MessageRole;
   content: string;
   createdAt?: string;
   attachments?: ChatAttachment[];
   files?: ChatFileAttachment[];
+  richBlocks?: ChatRichBlock[];
 }
 
 export interface ChatAttachment {
@@ -50,4 +57,5 @@ export interface StreamHandlers {
   onText: (text: string) => void;
   onCompleted?: (metadata: Record<string, unknown>) => void;
   onActivity?: (activity: MaxActivity) => void;
+  onRichBlock?: (block: ChatRichBlock) => void;
 }
