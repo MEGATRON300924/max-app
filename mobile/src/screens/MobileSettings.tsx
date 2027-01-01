@@ -173,6 +173,14 @@ export function MobileSettings({
     }
   }, []);
 
+  const openConnectedApps = useCallback(async () => {
+    try {
+      await Linking.openURL('https://myaccount.max-ai.name.ng/connected-apps');
+    } catch {
+      setError('Could not open the MAX connected-apps page.');
+    }
+  }, []);
+
   const tier = String(subscription.tier ?? map(subscription.plan).tier ?? profile.tier ?? 'FREE').toUpperCase();
   const emailVerified = profile.emailVerified === true || profile.email_verified === true;
   const linkedFor = (provider: unknown) => accounts.filter(account =>
@@ -247,7 +255,7 @@ export function MobileSettings({
             {!connected && actionable ? (
               <View style={{gap: 8}}>
                 <Text style={styles.rowHint}>Connection setup is managed securely by MAX Auth.</Text>
-                <Pressable onPress={() => void openAccountCenter()} style={[styles.action, {alignSelf: 'flex-start'}]}>
+                <Pressable onPress={() => void openConnectedApps()} style={[styles.action, {alignSelf: 'flex-start'}]}>
                   <Text style={styles.actionText}>Connect in MAX Account Center</Text>
                 </Pressable>
               </View>
