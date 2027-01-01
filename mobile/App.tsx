@@ -118,6 +118,7 @@ function AppRoot(): React.JSX.Element {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
+  const [maxCodeModeEnabled, setMaxCodeModeEnabled] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -133,9 +134,11 @@ function AppRoot(): React.JSX.Element {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notificationsBusy, setNotificationsBusy] = useState(false);
   const [promptIndex, setPromptIndex] = useState(0);
+  const [selectedWelcomePrompt, setSelectedWelcomePrompt] = useState<(typeof PROMPTS)[number] | null>(null);
   const [orbUnavailable, setOrbUnavailable] = useState(false);
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     const unsubscribe = maxAuth.subscribe(setUser);
@@ -265,7 +268,7 @@ function AppRoot(): React.JSX.Element {
     if (!tabVisibility.animations) return;
     const interval = setInterval(() => {
       setPromptIndex(index => (index + 1) % PROMPTS.length);
-    }, 4200);
+    }, 5000);
     return () => clearInterval(interval);
   }, [tabVisibility.animations]);
 
@@ -388,10 +391,11 @@ function AppRoot(): React.JSX.Element {
   }, [showToast]);
 
   const sendMessage = useCallback(async (value?: string) => {
-    const content = (value ?? draft).trim() || (pickedImages.length ? 'Please analyse the attached image.' : pickedDocuments.length ? 'Please review the attached document(s).' : '');
+    const content = [selectedWelcomePrompt?.prompt, value ?? draft].filter(Boolean).join('\n\n').trim() || (pickedImages.length ? 'Please analyse the attached image.' : pickedDocuments.length ? 'Please review the attached document(s).' : '');
     if (!content || sending || !user) return;
 
     setDraft('');
+    setSelectedWelcomePrompt(null);
     setSending(true);
     setUploadingImages(pickedImages.length > 0);
     setUploadingDocuments(pickedDocuments.length > 0);
@@ -453,7 +457,7 @@ function AppRoot(): React.JSX.Element {
         },
         onActivity: nextActivity => setActivity(nextActivity),
         onCompleted: () => setActivity(null),
-      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value.slice(0, 3800)}`).join('\n\n'), documentContext.join('\n\n').slice(0, 12000), uploadedFiles.map(file => ({id: file.id, name: file.name, mimeType: file.type, sizeBytes: file.sizeBytes})));
+      }, deviceId, uploadedAttachments.map(item => item.id), imageContext.map((value, index) => `Image ${index + 1}: ${value.slice(0, 3800)}`).join('\n\n'), documentContext.join('\n\n').slice(0, 12000), uploadedFiles.map(file => ({id: file.id, name: file.name, mimeType: file.type, sizeBytes: file.sizeBytes})), maxCodeModeEnabled);
 
       await refreshConversations();
     } catch (error) {
@@ -473,7 +477,7 @@ function AppRoot(): React.JSX.Element {
       setUploadingDocuments(false);
       setActivity(null);
     }
-  }, [conversationId, draft, pickedImages, pickedDocuments, refreshConversations, sending, user]);
+  }, [conversationId, draft, maxCodeModeEnabled, pickedImages, pickedDocuments, refreshConversations, selectedWelcomePrompt, sending, user]);
 
   const addImages = useCallback(async () => {
     if (sending || uploadingImages) return;
@@ -671,7 +675,7 @@ function AppRoot(): React.JSX.Element {
                     <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
                   <Text style={styles.emptyTitle}>MAX AI is here to help you</Text>
-                  <Pressable style={styles.rotatingPrompt} onPress={() => sendMessage(PROMPTS[promptIndex].prompt)} accessibilityLabel={`Try this prompt: ${PROMPTS[promptIndex].label}`}>
+                  <Pressable style={styles.rotatingPrompt} onPress={() => { setSelectedWelcomePrompt(PROMPTS[promptIndex]); inputRef.current?.focus(); }} accessibilityLabel={`Add prompt to composer: ${PROMPTS[promptIndex].label}`}>
                     <UiIcon name={PROMPTS[promptIndex].icon === 'spark' ? 'spark' : PROMPTS[promptIndex].icon === 'globe' ? 'globe' : PROMPTS[promptIndex].icon === 'home' ? 'home' : PROMPTS[promptIndex].icon === 'code' ? 'code' : PROMPTS[promptIndex].icon === 'learn' ? 'bulb' : 'music'} size={22} color="#9DBBFF" />
                     <Text style={styles.promptText}>{PROMPTS[promptIndex].label}</Text>
                     <View style={styles.promptCaret} />
@@ -736,11 +740,20 @@ function AppRoot(): React.JSX.Element {
                   {uploadingDocuments ? <Text style={styles.uploadingText}>Saving to MAX Cloud…</Text> : null}
                 </View>
               ) : null}
+              {selectedWelcomePrompt ? (
+                <View style={styles.selectedPromptChip}>
+                  <Text numberOfLines={1} style={styles.selectedPromptText}>{selectedWelcomePrompt.label}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Remove selected prompt" onPress={() => setSelectedWelcomePrompt(null)} style={styles.selectedPromptRemove}>
+                    <Text style={styles.removePickedImageText}>×</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               <View style={styles.composer}>
-                <Pressable accessibilityLabel="Attach files" disabled={sending} onPress={() => setAttachmentMenuOpen(true)} style={styles.composerIcon}>
+                <Pressable accessibilityLabel="Attach files and tools" disabled={sending} onPress={() => setAttachmentMenuOpen(true)} style={styles.composerIcon}>
                   <UiIcon name="folder" size={25} color="#D9D9DE" />
                 </Pressable>
                 <TextInput
+                  ref={inputRef}
                   value={draft}
                   onChangeText={setDraft}
                   placeholder="Message MAX..."
@@ -766,6 +779,15 @@ function AppRoot(): React.JSX.Element {
                   {sending ? <ActivityIndicator size="small" color="#F7F7F7" /> : <UiIcon name="send" size={23} color="#F7F7F7" />}
                 </Pressable>
               </View>
+              {maxCodeModeEnabled ? (
+                <View style={styles.maxCodeModeBadge}>
+                  <MaxCodeLogo width={18} height={18} />
+                  <Text style={styles.maxCodeModeBadgeText}>MAX Code is on</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Turn off MAX Code" onPress={() => setMaxCodeModeEnabled(false)} style={styles.maxCodeModeRemove}>
+                    <Text style={styles.maxCodeModeRemoveText}>×</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               <Text style={styles.disclaimer}>MAX can make mistakes. Check important information.</Text>
             </View>
           </KeyboardAvoidingView>
@@ -810,6 +832,21 @@ function AppRoot(): React.JSX.Element {
           <Pressable style={styles.menuBackdrop} onPress={() => setAttachmentMenuOpen(false)}>
             <View style={styles.attachmentMenu}>
               <Text style={styles.menuHeading}>Add to your message</Text>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{checked: maxCodeModeEnabled, disabled: !canAccessMaxCode}}
+                disabled={!canAccessMaxCode}
+                style={[styles.menuOption, !canAccessMaxCode && styles.menuOptionDisabled]}
+                onPress={() => setMaxCodeModeEnabled(value => !value)}>
+                <MaxCodeLogo width={23} height={23} />
+                <View style={styles.menuOptionCopy}>
+                  <Text style={styles.menuOptionText}>MAX Code</Text>
+                  <Text style={styles.menuOptionHint}>{canAccessMaxCode ? 'Use your MAX Code allowance for this chat' : 'Requires an active MAX Code subscription'}</Text>
+                </View>
+                <View style={[styles.modeSwitch, maxCodeModeEnabled && styles.modeSwitchOn]}>
+                  <View style={[styles.modeSwitchThumb, maxCodeModeEnabled && styles.modeSwitchThumbOn]} />
+                </View>
+              </Pressable>
               <Pressable style={styles.menuOption} onPress={() => { setAttachmentMenuOpen(false); void addImages(); }}>
                 <UiIcon name="image" size={21} color="#D7D7DC" /><Text style={styles.menuOptionText}>Photos and images</Text>
               </Pressable>
@@ -1165,6 +1202,9 @@ const styles = StyleSheet.create({
   greeting: {fontSize: 15, color: COLORS.accent, fontWeight: '600', marginBottom: 12},
   emptyTitle: {fontSize: 27, lineHeight: 34, fontWeight: '800', letterSpacing: -0.9, color: '#F4F4FA', textAlign: 'center', marginBottom: 10},
   rotatingPrompt: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 6, maxWidth: '100%', gap: 9},
+  selectedPromptChip: {alignSelf: 'flex-start', maxWidth: '85%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 11, paddingRight: 5, paddingVertical: 5, marginBottom: 7, borderRadius: 9, backgroundColor: '#1B2738', borderWidth: 1, borderColor: '#30425A'},
+  selectedPromptText: {flexShrink: 1, color: '#BBD5FF', fontSize: 11, fontWeight: '600'},
+  selectedPromptRemove: {paddingHorizontal: 5, paddingVertical: 1},
   promptCaret: {width: 2, height: 24, backgroundColor: '#9DBBFF', marginLeft: 1},
   
   promptText: {fontSize: 18, fontWeight: '700', color: '#9DBBFF', textDecorationLine: 'underline', flexShrink: 1},
@@ -1227,10 +1267,14 @@ const styles = StyleSheet.create({
   imagePreviewClose: {position: 'absolute', right: 18, top: 38, zIndex: 2, padding: 8},
   imagePreviewFull: {width: '100%', height: '78%'},
   imagePreviewName: {fontSize: 13, color: COLORS.text, marginTop: 12},
-  composer: {minHeight: 66, maxHeight: 145, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#303036', borderRadius: 23, backgroundColor: '#0B0B0F', paddingHorizontal: 10, paddingVertical: 7, gap: 6},
-  input: {flex: 1, color: COLORS.text, fontSize: 16, maxHeight: 120, minHeight: 42, paddingHorizontal: 7, paddingTop: 9, paddingBottom: 8},
-  sendButton: {width: 44, height: 44, borderRadius: 14, backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center'},
-  composerIcon: {width: 38, height: 42, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
+  composer: {minHeight: 54, maxHeight: 122, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#303036', borderRadius: 21, backgroundColor: '#0B0B0F', paddingHorizontal: 8, paddingVertical: 4, gap: 4},
+  input: {flex: 1, color: COLORS.text, fontSize: 15, maxHeight: 104, minHeight: 36, paddingHorizontal: 5, paddingTop: 7, paddingBottom: 6},
+  sendButton: {width: 39, height: 39, borderRadius: 13, backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center'},
+  composerIcon: {width: 34, height: 36, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
+  maxCodeModeBadge: {alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8, backgroundColor: '#18243A', borderWidth: 1, borderColor: '#30425A'},
+  maxCodeModeBadgeText: {fontSize: 10, fontWeight: '700', color: '#BBD5FF'},
+  maxCodeModeRemove: {paddingLeft: 3, paddingVertical: 1},
+  maxCodeModeRemoveText: {fontSize: 15, lineHeight: 16, color: '#BBD5FF'},
   sendButtonDisabled: {opacity: 0.45},
   
   disclaimer: {fontSize: 11, color: '#8A8A8A', textAlign: 'center', marginTop: 7},
@@ -1240,6 +1284,13 @@ const styles = StyleSheet.create({
   menuHeading: {fontSize: 13, fontWeight: '700', color: '#A9A9B1', paddingHorizontal: 10, paddingVertical: 8},
   menuOption: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 10, borderRadius: 10},
   menuOptionText: {fontSize: 14, color: '#F2F2F4'},
+  menuOptionCopy: {flex: 1, gap: 2},
+  menuOptionHint: {fontSize: 10, color: '#929AA5'},
+  menuOptionDisabled: {opacity: 0.65},
+  modeSwitch: {width: 34, height: 20, borderRadius: 10, backgroundColor: '#3A3D45', padding: 2, justifyContent: 'center'},
+  modeSwitchOn: {backgroundColor: '#477FCE'},
+  modeSwitchThumb: {width: 16, height: 16, borderRadius: 8, backgroundColor: '#E7E9ED'},
+  modeSwitchThumbOn: {alignSelf: 'flex-end', backgroundColor: '#FFFFFF'},
   toast: {position: 'absolute', left: 16, right: 16, bottom: 90, backgroundColor: '#242A33', padding: 12, borderRadius: 12},
   toastText: {color: COLORS.text, fontSize: 13, textAlign: 'center'},
   modalBackdrop: {flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.58)'},
