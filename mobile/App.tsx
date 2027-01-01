@@ -112,7 +112,7 @@ function AppRoot(): React.JSX.Element {
   const [screen, setScreen] = useState<'chat' | 'settings' | 'schools' | 'code'>('chat');
   const [canAccessSchools, setCanAccessSchools] = useState(false);
   const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
-  const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true});
+  const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true, animations: true});
   const [tabPreferencesLoaded, setTabPreferencesLoaded] = useState(false);
   const tabVisibilityRef = useRef(tabVisibility);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -149,7 +149,7 @@ function AppRoot(): React.JSX.Element {
     let active = true;
     setTabPreferencesLoaded(false);
     if (!user) {
-      const defaults = {schools: true, maxCode: true};
+      const defaults = {schools: true, maxCode: true, animations: true};
       tabVisibilityRef.current = defaults;
       setTabVisibility(defaults);
       setTabPreferencesLoaded(true);
@@ -159,11 +159,11 @@ function AppRoot(): React.JSX.Element {
     void Keychain.getGenericPassword({service})
       .then(stored => {
         if (!active) return;
-        let preferences = {schools: true, maxCode: true};
-        if (stored?.password) {
+        let preferences = {schools: true, maxCode: true, animations: true};
+        if (stored && stored.password) {
           try {
             const parsed = JSON.parse(stored.password) as Record<string, unknown>;
-            preferences = {schools: parsed.schools !== false, maxCode: parsed.maxCode !== false};
+            preferences = {schools: parsed.schools !== false, maxCode: parsed.maxCode !== false, animations: parsed.animations !== false};
           } catch {
             // Invalid preferences safely fall back to showing eligible tabs.
           }
@@ -262,11 +262,12 @@ function AppRoot(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    if (!tabVisibility.animations) return;
     const interval = setInterval(() => {
       setPromptIndex(index => (index + 1) % PROMPTS.length);
     }, 4200);
     return () => clearInterval(interval);
-  }, []);
+  }, [tabVisibility.animations]);
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -279,7 +280,7 @@ function AppRoot(): React.JSX.Element {
     setTimeout(() => setToast(''), 3500);
   }, []);
 
-  const updateTabVisibility = useCallback(async (key: 'schools' | 'maxCode', enabled: boolean) => {
+  const updateTabVisibility = useCallback(async (key: 'schools' | 'maxCode' | 'animations', enabled: boolean) => {
     if (!user) return;
     const next = {...tabVisibilityRef.current, [key]: enabled};
     tabVisibilityRef.current = next;
@@ -626,7 +627,7 @@ function AppRoot(): React.JSX.Element {
             <UiIcon name="menu" size={25} color="#D7D7DC" />
           </Pressable>
           <View style={styles.headerBrand}>
-            {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+            {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
             <Text style={styles.headerTitle}>MAX AI</Text>
           </View>
           <View style={styles.headerRight}>
@@ -648,6 +649,8 @@ function AppRoot(): React.JSX.Element {
             canAccessMaxCode={canAccessMaxCode}
             tabVisibility={tabVisibility}
             onToggleTab={updateTabVisibility}
+            animationsEnabled={tabVisibility.animations}
+            animationsEnabled={tabVisibility.animations}
             onToggleNotifications={toggleNotifications}
             onBack={() => setScreen('chat')}
             onSignOut={signOut}
@@ -1006,6 +1009,7 @@ function SettingsScreen({
   canAccessMaxCode,
   tabVisibility,
   onToggleTab,
+  animationsEnabled,
   onSignOut,
 }: {
   user: MaxUser;
@@ -1014,8 +1018,9 @@ function SettingsScreen({
   onToggleNotifications: (enabled: boolean) => void;
   canAccessSchools: boolean;
   canAccessMaxCode: boolean;
-  tabVisibility: {schools: boolean; maxCode: boolean};
-  onToggleTab: (key: 'schools' | 'maxCode', enabled: boolean) => void;
+  tabVisibility: {schools: boolean; maxCode: boolean; animations: boolean};
+  onToggleTab: (key: 'schools' | 'maxCode' | 'animations', enabled: boolean) => void;
+  animationsEnabled: boolean;
   onBack: () => void;
   onSignOut: () => void;
 }): React.JSX.Element {
@@ -1033,6 +1038,16 @@ function SettingsScreen({
         )}
         <Text style={styles.profileName}>{user.name}</Text>
         <Text style={styles.accountEmail}>{user.email}</Text>
+      </View>
+      <Text style={styles.sectionLabel}>APPEARANCE</Text>
+      <View style={styles.settingRow}>
+        <View style={styles.settingCopy}>
+          <Text style={styles.settingName}>Animations</Text>
+          <Text style={styles.settingValue}>Enable the animated MAX orb and rotating prompt suggestions.</Text>
+        </View>
+        <Switch value={animationsEnabled} onValueChange={enabled => onToggleTab('animations', enabled)}
+          trackColor={{false: COLORS.border, true: '#315E91'}}
+          thumbColor={animationsEnabled ? COLORS.accent : '#AAB2BD'} />
       </View>
       <Text style={styles.sectionLabel}>HOME SCREEN</Text>
       <Text style={styles.settingsDescription}>Choose which eligible shortcuts appear in your bottom navigation. Hiding a tab does not change your subscription or access.</Text>
