@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import * as Keychain from 'react-native-keychain';
 import Video from 'react-native-video';
 import Markdown from 'react-native-markdown-display';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -111,6 +112,9 @@ function AppRoot(): React.JSX.Element {
   const [screen, setScreen] = useState<'chat' | 'settings' | 'schools' | 'code'>('chat');
   const [canAccessSchools, setCanAccessSchools] = useState(false);
   const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
+  const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true, animations: true});
+  const [tabPreferencesLoaded, setTabPreferencesLoaded] = useState(false);
+  const tabVisibilityRef = useRef(tabVisibility);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
@@ -143,6 +147,38 @@ function AppRoot(): React.JSX.Element {
 
   useEffect(() => {
     let active = true;
+    setTabPreferencesLoaded(false);
+    if (!user) {
+      const defaults = {schools: true, maxCode: true, animations: true};
+      tabVisibilityRef.current = defaults;
+      setTabVisibility(defaults);
+      setTabPreferencesLoaded(true);
+      return () => { active = false; };
+    }
+    const service = `com.maxai.ttfl.preferences.${user.id}`;
+    void Keychain.getGenericPassword({service})
+      .then(stored => {
+        if (!active) return;
+        let preferences = {schools: true, maxCode: true, animations: true};
+        if (stored && stored.password) {
+          try {
+            const parsed = JSON.parse(stored.password) as Record<string, unknown>;
+            preferences = {schools: parsed.schools !== false, maxCode: parsed.maxCode !== false, animations: parsed.animations !== false};
+          } catch {
+            // Invalid preferences safely fall back to showing eligible tabs.
+          }
+        }
+        tabVisibilityRef.current = preferences;
+        setTabVisibility(preferences);
+      })
+      .catch(() => {
+        if (active) {
+          const defaults = {schools: true, maxCode: true, animations: true};
+          tabVisibilityRef.current = defaults;
+          setTabVisibility(defaults);
+        }
+      })
+      .finally(() => { if (active) setTabPreferencesLoaded(true); });
     if (!user) {
       setCanAccessSchools(false);
       setCanAccessMaxCode(false);
@@ -226,11 +262,12 @@ function AppRoot(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    if (!tabVisibility.animations) return;
     const interval = setInterval(() => {
       setPromptIndex(index => (index + 1) % PROMPTS.length);
     }, 4200);
     return () => clearInterval(interval);
-  }, []);
+  }, [tabVisibility.animations]);
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -242,6 +279,29 @@ function AppRoot(): React.JSX.Element {
     setToast(message);
     setTimeout(() => setToast(''), 3500);
   }, []);
+
+  const updateTabVisibility = useCallback(async (key: 'schools' | 'maxCode' | 'animations', enabled: boolean) => {
+    if (!user) return;
+    const next = {...tabVisibilityRef.current, [key]: enabled};
+    tabVisibilityRef.current = next;
+    setTabVisibility(next);
+    if (!enabled && ((key === 'schools' && screen === 'schools') || (key === 'maxCode' && screen === 'code'))) {
+      setScreen('chat');
+    }
+    try {
+      await Keychain.setGenericPassword('preferences', JSON.stringify(next), {
+        service: `com.maxai.ttfl.preferences.${user.id}`,
+      });
+      showToast(enabled ? 'Tab added to your Home navigation.' : 'Tab removed from your Home navigation.');
+    } catch {
+      showToast('Could not save this navigation preference. Please try again.');
+      const fallback = {...next, [key]: !enabled};
+      tabVisibilityRef.current = fallback;
+      setTabVisibility(fallback);
+    }
+  }, [screen, showToast, user]);
+
+
 
   const shareChat = useCallback(async () => {
     const transcript = messages.map(message => `${message.role === 'user' ? 'You' : 'MAX'}: ${message.content}`).join('\n\n');
@@ -567,7 +627,7 @@ function AppRoot(): React.JSX.Element {
             <UiIcon name="menu" size={25} color="#D7D7DC" />
           </Pressable>
           <View style={styles.headerBrand}>
-            {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+            {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.headerOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.headerOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
             <Text style={styles.headerTitle}>MAX AI</Text>
           </View>
           <View style={styles.headerRight}>
@@ -585,6 +645,11 @@ function AppRoot(): React.JSX.Element {
             user={user}
             notificationsEnabled={notificationsEnabled}
             notificationsBusy={notificationsBusy}
+            canAccessSchools={canAccessSchools}
+            canAccessMaxCode={canAccessMaxCode}
+            tabVisibility={tabVisibility}
+            onToggleTab={updateTabVisibility}
+            animationsEnabled={tabVisibility.animations}
             onToggleNotifications={toggleNotifications}
             onBack={() => setScreen('chat')}
             onSignOut={signOut}
@@ -601,7 +666,7 @@ function AppRoot(): React.JSX.Element {
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.welcomeIntro}>
-                  {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+                  {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
                   <Text style={styles.welcomeEyebrow} accessibilityLabel="The Max AI Ecosystem">
                     <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
@@ -706,7 +771,7 @@ function AppRoot(): React.JSX.Element {
           </KeyboardAvoidingView>
         )}
 
-        {screen !== 'settings' && (canAccessSchools || canAccessMaxCode) ? (
+        {screen !== 'settings' && tabPreferencesLoaded && (canAccessSchools || canAccessMaxCode) ? (
           <SafeAreaView edges={['bottom']} style={styles.bottomNavSafe}>
             <View style={styles.bottomNav}>
               <Pressable
@@ -717,7 +782,7 @@ function AppRoot(): React.JSX.Element {
                 <UiIcon name="home" size={23} color={screen === 'chat' ? '#F4F6F8' : '#929AA5'} />
                 <Text style={[styles.bottomNavLabel, screen === 'chat' && styles.bottomNavLabelSelected]}>Home</Text>
               </Pressable>
-              {canAccessSchools ? (
+              {canAccessSchools && tabVisibility.schools ? (
                 <Pressable
                   accessibilityRole="tab"
                   accessibilityState={{selected: screen === 'schools'}}
@@ -727,7 +792,7 @@ function AppRoot(): React.JSX.Element {
                   <Text style={[styles.bottomNavLabel, screen === 'schools' && styles.bottomNavLabelSelected]}>Schools</Text>
                 </Pressable>
               ) : null}
-              {canAccessMaxCode ? (
+              {canAccessMaxCode && tabVisibility.maxCode ? (
                 <Pressable
                   accessibilityRole="tab"
                   accessibilityState={{selected: screen === 'code'}}
@@ -939,17 +1004,27 @@ function SettingsScreen({
   notificationsEnabled,
   notificationsBusy,
   onToggleNotifications,
+  canAccessSchools,
+  canAccessMaxCode,
+  tabVisibility,
+  onToggleTab,
+  animationsEnabled,
   onSignOut,
 }: {
   user: MaxUser;
   notificationsEnabled: boolean;
   notificationsBusy: boolean;
   onToggleNotifications: (enabled: boolean) => void;
+  canAccessSchools: boolean;
+  canAccessMaxCode: boolean;
+  tabVisibility: {schools: boolean; maxCode: boolean; animations: boolean};
+  onToggleTab: (key: 'schools' | 'maxCode' | 'animations', enabled: boolean) => void;
+  animationsEnabled: boolean;
   onBack: () => void;
   onSignOut: () => void;
 }): React.JSX.Element {
   return (
-    <View style={styles.settingsScreen}>
+    <ScrollView style={styles.settingsScreen} contentContainerStyle={styles.settingsContent}>
       <View style={styles.settingsHeading}>
         <Pressable onPress={onBack}><Text style={styles.backText}>‹  Back</Text></Pressable>
         <Text style={styles.settingsTitle}>Settings</Text>
@@ -963,32 +1038,69 @@ function SettingsScreen({
         <Text style={styles.profileName}>{user.name}</Text>
         <Text style={styles.accountEmail}>{user.email}</Text>
       </View>
-      <Text style={styles.sectionLabel}>PREFERENCES</Text>
+      <Text style={styles.sectionLabel}>APPEARANCE</Text>
+      <View style={styles.settingRow}>
+        <View style={styles.settingCopy}>
+          <Text style={styles.settingName}>Animations</Text>
+          <Text style={styles.settingValue}>Enable the animated MAX orb and rotating prompt suggestions.</Text>
+        </View>
+        <Switch value={animationsEnabled} onValueChange={enabled => onToggleTab('animations', enabled)}
+          trackColor={{false: COLORS.border, true: '#315E91'}}
+          thumbColor={animationsEnabled ? COLORS.accent : '#AAB2BD'} />
+      </View>
+      <Text style={styles.sectionLabel}>HOME SCREEN</Text>
+      <Text style={styles.settingsDescription}>Choose which eligible shortcuts appear in your bottom navigation. Hiding a tab does not change your subscription or access.</Text>
+      {canAccessSchools ? (
+        <View style={styles.settingRow}>
+          <View style={styles.settingCopy}>
+            <Text style={styles.settingName}>MAX AI for Schools</Text>
+            <Text style={styles.settingValue}>Show or hide the Schools tab on Home.</Text>
+          </View>
+          <Switch value={tabVisibility.schools} onValueChange={enabled => onToggleTab('schools', enabled)}
+            trackColor={{false: COLORS.border, true: '#315E91'}}
+            thumbColor={tabVisibility.schools ? COLORS.accent : '#AAB2BD'} />
+        </View>
+      ) : null}
+      {canAccessMaxCode ? (
+        <View style={styles.settingRow}>
+          <View style={styles.settingCopy}>
+            <Text style={styles.settingName}>MAX Code</Text>
+            <Text style={styles.settingValue}>Show or hide the MAX Code tab on Home.</Text>
+          </View>
+          <Switch value={tabVisibility.maxCode} onValueChange={enabled => onToggleTab('maxCode', enabled)}
+            trackColor={{false: COLORS.border, true: '#315E91'}}
+            thumbColor={tabVisibility.maxCode ? COLORS.accent : '#AAB2BD'} />
+        </View>
+      ) : null}
+      <Text style={styles.sectionLabel}>NOTIFICATIONS</Text>
       <View style={styles.settingRow}>
         <View style={styles.settingCopy}>
           <Text style={styles.settingName}>Background notifications</Text>
-          <Text style={styles.settingValue}>MAX-owned connection. Keeps an ongoing Android notification visible and may use additional battery.</Text>
+          <Text style={styles.settingValue}>Keeps an ongoing Android notification visible and may use additional battery.</Text>
         </View>
-        <Switch
-          value={notificationsEnabled}
-          onValueChange={onToggleNotifications}
-          disabled={notificationsBusy}
+        <Switch value={notificationsEnabled} onValueChange={onToggleNotifications} disabled={notificationsBusy}
           trackColor={{false: COLORS.border, true: '#315E91'}}
-          thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'}
-        />
+          thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'} />
+      </View>
+      <Text style={styles.sectionLabel}>COMING SOON</Text>
+      <View style={styles.settingRow}>
+        <View style={styles.settingCopy}>
+          <Text style={styles.settingName}>Voice</Text>
+          <Text style={styles.settingValue}>Voice provider controls will appear when the integration is connected.</Text>
+        </View>
+        <Text style={styles.comingSoon}>Soon</Text>
       </View>
       <View style={styles.settingRow}>
-        <Text style={styles.settingName}>Voice</Text>
-        <Text style={styles.settingValue}>ElevenLabs integration pending</Text>
-      </View>
-      <View style={styles.settingRow}>
-        <Text style={styles.settingName}>Connected apps</Text>
-        <Text style={styles.settingValue}>MAX Auth permission required</Text>
+        <View style={styles.settingCopy}>
+          <Text style={styles.settingName}>Connected apps</Text>
+          <Text style={styles.settingValue}>Manage connected services and permissions.</Text>
+        </View>
+        <Text style={styles.comingSoon}>Soon</Text>
       </View>
       <Pressable style={styles.signOutButton} onPress={onSignOut}>
         <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -1154,7 +1266,10 @@ const styles = StyleSheet.create({
   chevron: {fontSize: 23, color: COLORS.muted},
   settingsButton: {paddingVertical: 12, paddingHorizontal: 10},
   settingsButtonText: {fontSize: 13, color: COLORS.muted},
-  settingsScreen: {flex: 1, padding: 18},
+  settingsScreen: {flex: 1},
+  settingsContent: {padding: 18, paddingBottom: 36},
+  settingsDescription: {fontSize: 12, lineHeight: 18, color: COLORS.muted, marginBottom: 4},
+  comingSoon: {fontSize: 11, color: COLORS.muted, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5},
   settingsHeading: {flexDirection: 'row', alignItems: 'center', gap: 18, marginBottom: 24},
   backText: {fontSize: 14, color: COLORS.accent},
   settingsTitle: {fontSize: 20, color: COLORS.text, fontWeight: '700'},
