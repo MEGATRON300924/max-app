@@ -13,14 +13,14 @@ export type PickedImage = {
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
-export async function pickChatImages(): Promise<PickedImage[]> {
+export async function pickChatImages(dataSaver = false): Promise<PickedImage[]> {
   const result = await launchImageLibrary({
     mediaType: 'photo',
     selectionLimit: 3,
     includeBase64: true,
-    quality: 0.7,
-    maxWidth: 1440,
-    maxHeight: 1440,
+    quality: dataSaver ? 0.45 : 0.7,
+    maxWidth: dataSaver ? 960 : 1440,
+    maxHeight: dataSaver ? 960 : 1440,
   });
   if (result.didCancel) return [];
   if (result.errorCode) throw new Error(result.errorMessage || 'Could not open your photo library.');
@@ -42,14 +42,14 @@ export async function pickChatImages(): Promise<PickedImage[]> {
 }
 
 
-export async function takeChatPhoto(): Promise<PickedImage[]> {
+export async function takeChatPhoto(dataSaver = false): Promise<PickedImage[]> {
   const result = await launchCamera({
     mediaType: 'photo',
     includeBase64: true,
     saveToPhotos: false,
-    quality: 0.7,
-    maxWidth: 1440,
-    maxHeight: 1440,
+    quality: dataSaver ? 0.45 : 0.7,
+    maxWidth: dataSaver ? 960 : 1440,
+    maxHeight: dataSaver ? 960 : 1440,
   });
   if (result.didCancel) return [];
   if (result.errorCode) throw new Error(result.errorMessage || 'Could not open your camera.');
