@@ -93,19 +93,24 @@ export function MobileSettings({
     setLoading(true);
     setError('');
     try {
-      const [catalog, linked, plan, account, localPrefs] = await Promise.all([
+      const [catalogResult, linkedResult, planResult, accountResult, localPrefs] = await Promise.allSettled([
         maxApi.maxAuthIntegrationCatalog(),
         maxApi.connectedAccounts(),
         maxApi.subscriptionMe(),
         maxApi.accountProfile(),
         loadMobilePreferences(user.id),
       ]);
-      setIntegrations(Array.isArray(catalog.integrations) ? catalog.integrations.map(map) : []);
-      setAccounts(linked);
-      setSubscription(plan);
-      setProfile(map(account.user ?? account));
+      if (catalogResult.status === 'fulfilled') {
+        setIntegrations(Array.isArray(catalogResult.value.integrations) ? catalogResult.value.integrations.map(map) : []);
+      }
+      if (linkedResult.status === 'fulfilled') setAccounts(linkedResult.value);
+      if (planResult.status === 'fulfilled') setSubscription(planResult.value);
+      if (accountResult.status === 'fulfilled') setProfile(map(accountResult.value.user ?? accountResult.value));
       setPreferences(localPrefs);
       onPreferencesChange(localPrefs);
+      const failures = [catalogResult, linkedResult, planResult, accountResult]
+        .filter(result => result.status === 'rejected') as PromiseRejectedResult[];
+      if (failures.length) setError('Some account information could not be refreshed. Check your connection and retry.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'MAX Account settings could not be loaded.');
     } finally {
@@ -173,7 +178,6 @@ export function MobileSettings({
   const linkedFor = (provider: unknown) => accounts.filter(account =>
     providerKeys(provider).includes(String(account.provider ?? '').toUpperCase())
       && String(account.status ?? 'CONNECTED').toUpperCase() === 'CONNECTED');
-  const linkedIds = new Set(accounts.map(account => String(account.provider ?? '').toUpperCase()));
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -210,7 +214,7 @@ export function MobileSettings({
         const id = String(item.id ?? index);
         const name = String(item.name ?? 'Integration');
         const provider = String(item.provider ?? item.id ?? '').toUpperCase();
-        const connected = linkedFor(provider).length > 0 || linkedIds.has(provider);
+        const connected = linkedFor(provider).length > 0;
         const actionable = item.actionable === true;
         const status = connected ? 'Connected' : String(item.status ?? 'COMING_SOON').replace(/_/g, ' ').toLowerCase();
         const access = String(item.accessLevel ?? 'NONE');
