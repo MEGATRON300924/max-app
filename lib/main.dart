@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
-import 'screens/chat_screen.dart';
 import 'screens/max_shell.dart';
 import 'services/auth_service.dart';
 import 'services/preferences_service.dart';
