@@ -163,6 +163,7 @@ export function MobileSettings({
       <View style={styles.card}>
         <Text style={styles.rowTitle}>Subscription</Text>
         <Text style={styles.rowHint}>Your current plan is managed securely by MAX Auth. Plan changes and billing details are handled in MAX Account Center.</Text>
+        <Text style={styles.rowHint}>Profile edits, password and security controls, email verification, and account deletion are managed there too.</Text>
         <Text style={[styles.integrationMeta, {marginTop: 9}]}>Current tier: {tier}</Text>
       </View>
 
