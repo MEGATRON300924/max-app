@@ -13,21 +13,75 @@ const scopes = [
   'memory:read',
 ];
 
+const MAX_ATTEMPTS = 3;
+const REQUEST_TIMEOUT_MS = 20_000;
+const MAX_RETRY_DELAY_MS = 10_000;
+
+function retryDelay(response, attempt) {
+  const retryAfter = response?.headers?.get('retry-after');
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const retryAt = Number.isFinite(seconds)
+      ? Date.now() + seconds * 1000
+      : Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) {
+      return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, retryAt - Date.now()));
+    }
+  }
+  return Math.min(MAX_RETRY_DELAY_MS, 1_000 * 2 ** (attempt - 1));
+}
+
+function isRetryableStatus(status) {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+async function requestClientValidation(url) {
+  let lastError;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: {Accept: 'application/json'},
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt === MAX_ATTEMPTS) break;
+      const delay = Math.min(MAX_RETRY_DELAY_MS, 1_000 * 2 ** (attempt - 1));
+      console.warn(`MAX Auth validation request failed on attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${delay}ms.`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      continue;
+    }
+
+    if (response.ok) return response;
+
+    if (!isRetryableStatus(response.status) || attempt === MAX_ATTEMPTS) {
+      throw new Error(`MAX Auth client validation endpoint failed (${response.status}) after ${attempt} attempt(s).`);
+    }
+
+    const delay = retryDelay(response, attempt);
+    console.warn(`MAX Auth validation returned HTTP ${response.status} on attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${delay}ms.`);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+
+  throw new Error(
+    `MAX Auth client validation request failed after ${MAX_ATTEMPTS} attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+  );
+}
+
 async function main() {
   const query = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     scope: scopes.join(' '),
   });
-  const response = await fetch(`${authBase}/oauth/client-tester?${query}`, {
-    headers: {Accept: 'application/json'},
-    signal: AbortSignal.timeout(20_000),
-  });
+  const response = await requestClientValidation(`${authBase}/oauth/client-tester?${query}`);
   const envelope = await response.json().catch(() => null);
   const result = envelope?.data ?? envelope;
 
-  if (!response.ok || !result || typeof result !== 'object') {
-    throw new Error(`MAX Auth client validation endpoint failed (${response.status}).`);
+  if (!result || typeof result !== 'object') {
+    throw new Error('MAX Auth client validation endpoint returned an invalid JSON response.');
   }
 
   const checks = Array.isArray(result.checks) ? result.checks : [];
