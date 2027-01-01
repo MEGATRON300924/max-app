@@ -134,12 +134,69 @@ function AppRoot(): React.JSX.Element {
   const [activity, setActivity] = useState<MaxActivity | null>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notificationsBusy, setNotificationsBusy] = useState(false);
+  const [announcement, setAnnouncement] = useState<Record<string, unknown> | null>(null);
+  const [announcementBusy, setAnnouncementBusy] = useState(false);
+  const [announcementError, setAnnouncementError] = useState('');
+  const [integrations, setIntegrations] = useState<Array<Record<string, unknown>>>([]);
+  const [integrationsLoading, setIntegrationsLoading] = useState(false);
+  const [integrationsError, setIntegrationsError] = useState('');
   const [promptIndex, setPromptIndex] = useState(0);
   const [selectedWelcomePrompt, setSelectedWelcomePrompt] = useState<(typeof PROMPTS)[number] | null>(null);
   const [orbUnavailable, setOrbUnavailable] = useState(false);
   const [toast, setToast] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    if (!user || screen !== 'settings') return;
+    let active = true;
+    setIntegrationsLoading(true);
+    setIntegrationsError('');
+    void maxApi.maxAuthIntegrationCatalog()
+      .then(catalog => {
+        if (!active) return;
+        const items = Array.isArray(catalog.integrations) ? catalog.integrations : [];
+        setIntegrations(items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object')));
+      })
+      .catch(error => {
+        if (active) setIntegrationsError(error instanceof Error ? error.message : 'MAX Auth integrations could not be loaded.');
+      })
+      .finally(() => { if (active) setIntegrationsLoading(false); });
+    return () => { active = false; };
+  }, [screen, user?.id]);
+
+  useEffect(() => {
+    if (!user) {
+      setAnnouncement(null);
+      return;
+    }
+    let active = true;
+    let busy = false;
+    const poll = async () => {
+      if (!active || busy || announcement || AppState.currentState !== 'active') return;
+      busy = true;
+      try {
+        const result = await maxApi.maxAuthNotifications();
+        const items = Array.isArray(result.notifications) ? result.notifications : [];
+        const unread = items.find(item => item && typeof item === 'object' && !(item as Record<string, unknown>).readAt) as Record<string, unknown> | undefined;
+        if (active && unread) setAnnouncement(unread);
+      } catch {
+        // Announcement polling is best-effort; it must not interrupt chat.
+      } finally {
+        busy = false;
+      }
+    };
+    void poll();
+    const timer = setInterval(() => { void poll(); }, 60_000);
+    const appStateSubscription = AppState.addEventListener('change', next => {
+      if (next === 'active') void poll();
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      appStateSubscription.remove();
+    };
+  }, [announcement?.id, user?.id]);
 
   useEffect(() => {
     const unsubscribe = maxAuth.subscribe(setUser);
@@ -607,6 +664,20 @@ function AppRoot(): React.JSX.Element {
     }
   }, [notificationsBusy, showToast, user]);
 
+  const dismissAnnouncement = useCallback(async () => {
+    if (!announcement || announcementBusy) return;
+    setAnnouncementBusy(true);
+    setAnnouncementError('');
+    try {
+      await maxApi.markMaxAuthNotificationRead(String(announcement.id ?? ''));
+      setAnnouncement(null);
+    } catch (error) {
+      setAnnouncementError(error instanceof Error ? error.message : 'Could not mark this announcement as read. Please try again.');
+    } finally {
+      setAnnouncementBusy(false);
+    }
+  }, [announcement, announcementBusy]);
+
   const openSettings = useCallback(() => {
     setDrawerOpen(false);
     setScreen('settings');
@@ -677,6 +748,17 @@ function AppRoot(): React.JSX.Element {
             onToggleTab={updateTabVisibility}
             animationsEnabled={tabVisibility.animations}
             onToggleNotifications={toggleNotifications}
+            integrations={integrations}
+            integrationsLoading={integrationsLoading}
+            integrationsError={integrationsError}
+            onRefreshIntegrations={() => {
+              setIntegrationsLoading(true);
+              setIntegrationsError('');
+              void maxApi.maxAuthIntegrationCatalog()
+                .then(catalog => setIntegrations(Array.isArray(catalog.integrations) ? catalog.integrations.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object')) : []))
+                .catch(error => setIntegrationsError(error instanceof Error ? error.message : 'MAX Auth integrations could not be loaded.'))
+                .finally(() => setIntegrationsLoading(false));
+            }}
             onBack={() => setScreen('chat')}
             onSignOut={signOut}
           />
@@ -891,6 +973,21 @@ function AppRoot(): React.JSX.Element {
               </Pressable>
             </View>
           </Pressable>
+        </Modal>
+        <Modal visible={announcement !== null} transparent animationType="fade" onRequestClose={() => { void dismissAnnouncement(); }}>
+          <View style={styles.announcementBackdrop}>
+            <View style={styles.announcementCard}>
+              <View style={styles.announcementIcon}><Text style={styles.announcementIconText}>M</Text></View>
+              <Text style={styles.announcementEyebrow}>MAX ANNOUNCEMENT</Text>
+              <Text style={styles.announcementTitle}>{String(announcement?.title ?? 'A message from MAX')}</Text>
+              <Text style={styles.announcementBody}>{String(announcement?.body ?? '')}</Text>
+              {announcement?.author ? <Text style={styles.announcementAuthor}>From {String(announcement.author)}</Text> : null}
+              {announcementError ? <Text style={styles.errorText}>{announcementError}</Text> : null}
+              <Pressable disabled={announcementBusy} onPress={() => void dismissAnnouncement()} style={[styles.announcementButton, announcementBusy && styles.sendButtonDisabled]}>
+                {announcementBusy ? <ActivityIndicator color="#08111D" /> : <Text style={styles.announcementButtonText}>Got it</Text>}
+              </Pressable>
+            </View>
+          </View>
         </Modal>
         <Modal visible={moreOpen} transparent animationType="fade" onRequestClose={() => setMoreOpen(false)}>
           <Pressable style={styles.menuBackdrop} onPress={() => setMoreOpen(false)}>
