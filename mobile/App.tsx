@@ -23,6 +23,7 @@ import {
   Switch,
   Text,
   TextInput,
+  Vibration,
   View,
 } from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
@@ -30,6 +31,8 @@ import {maxAuth} from './src/services/authService';
 import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
 import {SchoolsScreen, MaxCodeScreen} from './src/screens/FeatureTabs';
+import {MobileSettings} from './src/screens/MobileSettings';
+import type {MobilePreferences} from './src/services/mobilePreferences';
 import type {ChatAttachment, ChatFileAttachment, ChatMessage, ChatRichBlock, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 import {pickChatImages, takeChatPhoto, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
@@ -117,6 +120,7 @@ function AppRoot(): React.JSX.Element {
   const [canAccessSchools, setCanAccessSchools] = useState(false);
   const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
   const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true, animations: true});
+  const [mobilePreferences, setMobilePreferences] = useState<MobilePreferences>({animations: true, haptics: true, dataSaver: false, compactComposer: false});
   const [tabPreferencesLoaded, setTabPreferencesLoaded] = useState(false);
   const tabVisibilityRef = useRef(tabVisibility);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -124,6 +128,9 @@ function AppRoot(): React.JSX.Element {
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [maxCodeModeEnabled, setMaxCodeModeEnabled] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationSearch, setConversationSearch] = useState('');
+  const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -387,6 +394,37 @@ function AppRoot(): React.JSX.Element {
     }
   }, [showToast]);
 
+  const openConversationActions = useCallback((item: Conversation) => {
+    Alert.alert(item.title, 'Manage this conversation', [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Rename', onPress: () => { setRenameDraft(item.title); setRenameTarget(item); }},
+      {text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Delete conversation?', 'This permanently deletes this conversation from your MAX chat history.', [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Delete', style: 'destructive', onPress: () => { void (async () => {
+          try {
+            await maxApi.deleteConversation(item.id);
+            setConversations(items => items.filter(value => value.id !== item.id));
+            if (conversationId === item.id) { setConversationId(null); setMessages([]); }
+            showToast('Conversation deleted.');
+          } catch (error) { showToast(error instanceof Error ? error.message : 'Could not delete this conversation.'); }
+        })(); }},
+      ])},
+    ]);
+  }, [conversationId, showToast]);
+
+  const saveConversationRename = useCallback(async () => {
+    const target = renameTarget;
+    const title = renameDraft.trim();
+    if (!target || !title) return;
+    try {
+      await maxApi.renameConversation(target.id, title);
+      setConversations(items => items.map(item => item.id === target.id ? {...item, title} : item));
+      setRenameTarget(null);
+      showToast('Conversation renamed.');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Could not rename this conversation.'); }
+  }, [renameDraft, renameTarget, showToast]);
+
+
   useEffect(() => {
     if (!user || screen !== 'chat' || conversationId) {
       if (!user) setWelcomePrompts(PROMPTS);
@@ -541,6 +579,7 @@ function AppRoot(): React.JSX.Element {
       ? [selectedWelcomePrompt.label, typedContent].filter(Boolean).join('\n')
       : content;
     if (!content || sending || !user) return;
+    if (mobilePreferences.haptics) Vibration.vibrate(12);
 
     setDraft('');
     setSelectedWelcomePrompt(null);
@@ -637,7 +676,7 @@ function AppRoot(): React.JSX.Element {
       setUploadingDocuments(false);
       setActivity(null);
     }
-  }, [conversationId, draft, maxCodeModeEnabled, pickedImages, pickedDocuments, refreshConversations, selectedWelcomePrompt, sending, user]);
+  }, [conversationId, draft, maxCodeModeEnabled, mobilePreferences.haptics, pickedImages, pickedDocuments, refreshConversations, selectedWelcomePrompt, sending, user]);
 
   const addImages = useCallback(async () => {
     if (sending || uploadingImages) return;
@@ -647,14 +686,14 @@ function AppRoot(): React.JSX.Element {
         showToast('Attach up to 3 images per message.');
         return;
       }
-      const selected = await pickChatImages();
+      const selected = await pickChatImages(mobilePreferences.dataSaver);
       const accepted = selected.slice(0, remaining);
       setPickedImages(items => [...items, ...accepted]);
       if (selected.length > remaining) showToast('MAX can analyse up to 3 images in one message.');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not select images.');
     }
-  }, [pickedImages.length, sending, showToast, uploadingImages]);
+  }, [mobilePreferences.dataSaver, pickedImages.length, sending, showToast, uploadingImages]);
 
   const addPhoto = useCallback(async () => {
     if (sending || uploadingImages) return;
@@ -665,12 +704,12 @@ function AppRoot(): React.JSX.Element {
         showToast('Attach up to 3 images per message.');
         return;
       }
-      const captured = await takeChatPhoto();
+      const captured = await takeChatPhoto(mobilePreferences.dataSaver);
       setPickedImages(items => [...items, ...captured].slice(0, 3));
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not open the camera.');
     }
-  }, [pickedImages.length, sending, showToast, uploadingImages]);
+  }, [mobilePreferences.dataSaver, pickedImages.length, sending, showToast, uploadingImages]);
 
   const removePickedImage = useCallback((uri: string) => {
     setPickedImages(items => items.filter(item => item.uri !== uri));
@@ -819,29 +858,18 @@ function AppRoot(): React.JSX.Element {
         </View>
 
         {screen === 'settings' ? (
-          <SettingsScreen
+          <MobileSettings
             user={user}
-            notificationsEnabled={notificationsEnabled}
-            notificationsBusy={notificationsBusy}
             canAccessSchools={canAccessSchools}
             canAccessMaxCode={canAccessMaxCode}
             tabVisibility={tabVisibility}
             onToggleTab={updateTabVisibility}
-            animationsEnabled={tabVisibility.animations}
+            notificationsEnabled={notificationsEnabled}
+            notificationsBusy={notificationsBusy}
             onToggleNotifications={toggleNotifications}
-            integrations={integrations}
-            integrationsLoading={integrationsLoading}
-            integrationsError={integrationsError}
-            onRefreshIntegrations={() => {
-              setIntegrationsLoading(true);
-              setIntegrationsError('');
-              void maxApi.maxAuthIntegrationCatalog()
-                .then(catalog => setIntegrations(Array.isArray(catalog.integrations) ? catalog.integrations.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object')) : []))
-                .catch(error => setIntegrationsError(error instanceof Error ? error.message : 'MAX Auth integrations could not be loaded.'))
-                .finally(() => setIntegrationsLoading(false));
-            }}
-            onBack={() => setScreen('chat')}
             onSignOut={signOut}
+            onPreferencesChange={setMobilePreferences}
+            onBack={() => setScreen('chat')}
           />
         ) : screen === 'schools' ? (
           <SchoolsScreen />
@@ -909,7 +937,7 @@ function AppRoot(): React.JSX.Element {
               />
             )}
 
-            <View style={styles.composerWrap}>
+            <View style={[styles.composerWrap, mobilePreferences.compactComposer && styles.composerWrapCompact]}>
               {pickedImages.length > 0 ? (
                 <View style={styles.attachmentStrip}>
                   {pickedImages.map(image => (
@@ -1096,6 +1124,19 @@ function AppRoot(): React.JSX.Element {
         ) : null}
         {toast ? <View style={styles.toast}><Text style={styles.toastText}>{toast}</Text></View> : null}
 
+        <Modal visible={renameTarget !== null} transparent animationType="fade" onRequestClose={() => setRenameTarget(null)}>
+          <View style={styles.announcementBackdrop}>
+            <View style={styles.announcementCard}>
+              <Text style={styles.announcementTitle}>Rename conversation</Text>
+              <TextInput value={renameDraft} onChangeText={setRenameDraft} autoFocus maxLength={120} placeholder="Conversation name" placeholderTextColor="#778392" style={styles.integrationSearch} />
+              <View style={{flexDirection: 'row', gap: 8}}>
+                <Pressable style={[styles.announcementButton, {flex: 1, backgroundColor: '#28313E'}]} onPress={() => setRenameTarget(null)}><Text style={[styles.announcementButtonText, {color: COLORS.text}]}>Cancel</Text></Pressable>
+                <Pressable style={[styles.announcementButton, {flex: 1}]} onPress={() => void saveConversationRename()}><Text style={styles.announcementButtonText}>Save</Text></Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
         <Modal visible={drawerOpen} animationType="fade" transparent onRequestClose={() => setDrawerOpen(false)}>
           <View style={styles.modalBackdrop}>
             <View style={styles.drawer}>
@@ -1107,15 +1148,17 @@ function AppRoot(): React.JSX.Element {
                 <Text style={styles.newChatText}>＋  New chat</Text>
               </Pressable>
               <Text style={styles.sectionLabel}>RECENT</Text>
+              <TextInput value={conversationSearch} onChangeText={setConversationSearch} placeholder="Search conversations" placeholderTextColor="#778392" style={styles.integrationSearch} autoCapitalize="none" returnKeyType="search" />
               <FlatList
-                data={conversations}
+                data={conversations.filter(item => item.title.toLowerCase().includes(conversationSearch.trim().toLowerCase()))}
                 keyExtractor={item => item.id}
                 keyboardShouldPersistTaps="handled"
                 ListEmptyComponent={<Text style={styles.emptyHistory}>Your conversations will appear here.</Text>}
                 renderItem={({item}) => (
                   <Pressable
                     style={[styles.conversationItem, item.id === conversationId && styles.conversationSelected]}
-                    onPress={() => openConversation(item)}>
+                    onPress={() => openConversation(item)}
+                    onLongPress={() => openConversationActions(item)}>
                     <Text numberOfLines={1} style={styles.conversationText}>{item.title}</Text>
                   </Pressable>
                 )}
@@ -1697,6 +1740,7 @@ const styles = StyleSheet.create({
   activityProgressFill: {height: 3, borderRadius: 3, backgroundColor: COLORS.accent},
   activityLogo: {width: 22, height: 22, borderRadius: 6},
   composerWrap: {paddingHorizontal: 16, paddingTop: 9, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#202024', backgroundColor: '#0B0B0F'},
+  composerWrapCompact: {paddingTop: 4, paddingBottom: 4},
   attachmentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 9, alignItems: 'center'},
   documentStrip: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 9, alignItems: 'center'},
   pickedDocument: {maxWidth: '82%', flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceRaised, borderRadius: 9, paddingVertical: 7, paddingLeft: 9, paddingRight: 4},
