@@ -318,9 +318,7 @@ export function MaxCodeScreen(): React.JSX.Element {
     if (!Number.isFinite(amount)) return 'Price unavailable';
     return currency === 'NGN'
       ? '₦' + amount.toLocaleString('en-NG', {maximumFractionDigits: 0})
-      : '
-
-  const createProject = useCallback(async () => {
+      : '(async () => {
     const name = projectName.trim();
     if (!name || saving) return;
     setSaving(true);
@@ -452,6 +450,7 @@ export function MaxCodeScreen(): React.JSX.Element {
             <View style={styles.projectCopy}>
               <View style={styles.planIdentityRow}>
                 {isMaxOneIncluded ? <OnePlanLogo width={28} height={28} /> : <MaxCodeLogo width={28} height={28} />}
+                <BasePlanIcon width={19} height={19} />
                 <View style={styles.projectCopy}>
                   <Text style={styles.planEyebrow}>YOUR MAX CODE PLAN</Text>
                   <Text style={styles.planSummaryTitle}>
@@ -1000,6 +999,7 @@ const styles = StyleSheet.create({
                 return (
                   <View key={code || String(index)} style={styles.planOption}>
                     <View style={styles.planOptionHeader}>
+                      <MaxCodeLogo width={30} height={30} />
                       <View style={styles.projectCopy}>
                         <Text style={styles.planOptionTitle}>{textValue(product.name, code === 'ADDON' ? 'MAX Code add-on' : 'MAX Code')}</Text>
                         <Text style={styles.planOptionPrice}>{formatPrice(product.price)}<Text style={styles.planOptionPeriod}> / month</Text></Text>
