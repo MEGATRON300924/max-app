@@ -43,6 +43,32 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
+      - name: Format Dart sources
+        run: dart format lib test
+      - name: Analyze
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - name: Tests
+        run: flutter test
+
+  android-debug:
+    name: Build Android debug APK
+    needs: oauth-client-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve packages
+        run: flutter pub get
       - name: Align flutter_appauth compile SDK with AndroidX requirements
         run: |
           python3 - <<'PY'
@@ -71,32 +97,6 @@ jobs:
                   raise SystemExit(f"flutter_appauth compile SDK is still below 34: {gradle}")
               print(f"Verified flutter_appauth compile SDK >= 34: {gradle}")
           PY
-      - name: Format Dart sources
-        run: dart format lib test
-      - name: Analyze
-        run: flutter analyze --no-fatal-warnings --no-fatal-infos
-      - name: Tests
-        run: flutter test
-
-  android-debug:
-    name: Build Android debug APK
-    needs: oauth-client-validation
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Resolve packages
-        run: flutter pub get
       - name: Generate missing Android platform scaffold
         run: flutter create --platforms=android --org com.maxai --project-name ttfl .
       - name: Configure AppAuth redirect handling
