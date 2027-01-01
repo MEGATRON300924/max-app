@@ -31,7 +31,7 @@ import {maxApi, MaxApiError} from './src/services/maxApi';
 import {maxNotificationService} from './src/services/notificationService';
 import {SchoolsScreen, MaxCodeScreen} from './src/screens/FeatureTabs';
 import {MobileSettings} from './src/screens/MobileSettings';
-import type {MobilePreferences} from './src/services/mobilePreferences';
+import {loadMobilePreferences, DEFAULT_MOBILE_PREFERENCES, type MobilePreferences} from './src/services/mobilePreferences';
 import type {ChatAttachment, ChatFileAttachment, ChatMessage, ChatRichBlock, Conversation, MaxActivity, MaxUser} from './src/types/chat';
 import {pickChatImages, takeChatPhoto, uploadChatImage, type PickedImage} from './src/services/attachmentService';
 import {openCloudDocument, pickChatDocuments, uploadCloudDocument, type CloudDocument, type PickedDocument} from './src/services/documentService';
@@ -119,7 +119,7 @@ function AppRoot(): React.JSX.Element {
   const [canAccessSchools, setCanAccessSchools] = useState(false);
   const [canAccessMaxCode, setCanAccessMaxCode] = useState(false);
   const [tabVisibility, setTabVisibility] = useState({schools: true, maxCode: true, animations: true});
-  const [mobilePreferences, setMobilePreferences] = useState<MobilePreferences>({haptics: true, dataSaver: false, compactComposer: false});
+  const [mobilePreferences, setMobilePreferences] = useState<MobilePreferences>(DEFAULT_MOBILE_PREFERENCES);
   const [tabPreferencesLoaded, setTabPreferencesLoaded] = useState(false);
   const tabVisibilityRef = useRef(tabVisibility);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -194,6 +194,19 @@ function AppRoot(): React.JSX.Element {
       .finally(() => setAuthLoading(false));
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setMobilePreferences(DEFAULT_MOBILE_PREFERENCES);
+      return () => { active = false; };
+    }
+    void loadMobilePreferences(user.id).then(preferences => {
+      if (active) setMobilePreferences(preferences);
+    });
+    return () => { active = false; };
+  }, [user]);
+
 
   useEffect(() => {
     let active = true;
