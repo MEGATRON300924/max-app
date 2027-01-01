@@ -563,6 +563,7 @@ export function MaxCodeScreen(): React.JSX.Element {
                   <View key={code || String(index)} style={styles.planOption}>
                     <View style={styles.planOptionHeader}>
                       <MaxCodeLogo width={30} height={30} />
+                      {code === 'ADDON' ? <BasePlanIcon width={22} height={22} /> : null}
                       <View style={styles.projectCopy}>
                         <Text style={styles.planOptionTitle}>{textValue(product.name, code === 'ADDON' ? 'MAX Code add-on' : 'MAX Code')}</Text>
                         <Text style={styles.planOptionPrice}>{formatPrice(product.price)}<Text style={styles.planOptionPeriod}> / month</Text></Text>
