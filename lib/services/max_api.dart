@@ -388,6 +388,30 @@ class MaxApi {
     return _asMap(data, 'school context');
   }
 
+  Future<List<Map<String, dynamic>>> schoolAnnouncements(String schoolId) async {
+    final data = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}/announcements'),
+    );
+    return _asMapList(data, 'announcements');
+  }
+
+  Future<List<Map<String, dynamic>>> schoolAssignments(String schoolId) async {
+    final data = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}/assignments'),
+    );
+    return _asMapList(data, 'assignments');
+  }
+
+  Future<List<Map<String, dynamic>>> schoolTimetable(String schoolId) async {
+    final data = await _request(
+      'GET',
+      AppConfig.backendUri('schools/${Uri.encodeComponent(schoolId)}/timetable'),
+    );
+    return _asMapList(data, 'timetable');
+  }
+
   Future<Map<String, dynamic>> executeConfirmedAction(String id) async {
     final encodedId = Uri.encodeComponent(id);
     await _request(
