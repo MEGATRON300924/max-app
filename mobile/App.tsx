@@ -1335,6 +1335,10 @@ function SettingsScreen({
   tabVisibility,
   onToggleTab,
   animationsEnabled,
+  integrations,
+  integrationsLoading,
+  integrationsError,
+  onRefreshIntegrations,
   onSignOut,
 }: {
   user: MaxUser;
@@ -1346,6 +1350,10 @@ function SettingsScreen({
   tabVisibility: {schools: boolean; maxCode: boolean; animations: boolean};
   onToggleTab: (key: 'schools' | 'maxCode' | 'animations', enabled: boolean) => void;
   animationsEnabled: boolean;
+  integrations: Array<Record<string, unknown>>;
+  integrationsLoading: boolean;
+  integrationsError: string;
+  onRefreshIntegrations: () => void;
   onBack: () => void;
   onSignOut: () => void;
 }): React.JSX.Element {
@@ -1408,7 +1416,7 @@ function SettingsScreen({
           trackColor={{false: COLORS.border, true: '#315E91'}}
           thumbColor={notificationsEnabled ? COLORS.accent : '#AAB2BD'} />
       </View>
-      <Text style={styles.sectionLabel}>COMING SOON</Text>
+      <Text style={styles.sectionLabel}>VOICE</Text>
       <View style={styles.settingRow}>
         <View style={styles.settingCopy}>
           <Text style={styles.settingName}>Voice</Text>
@@ -1416,13 +1424,51 @@ function SettingsScreen({
         </View>
         <Text style={styles.comingSoon}>Soon</Text>
       </View>
-      <View style={styles.settingRow}>
+      <View style={styles.integrationHeading}>
         <View style={styles.settingCopy}>
-          <Text style={styles.settingName}>Connected apps</Text>
-          <Text style={styles.settingValue}>Manage connected services and permissions.</Text>
+          <Text style={styles.sectionLabel}>INTEGRATIONS</Text>
+          <Text style={styles.settingsDescription}>This catalogue is loaded from MAX Auth. New supported services can appear here without an app update.</Text>
         </View>
-        <Text style={styles.comingSoon}>Soon</Text>
+        <Pressable onPress={onRefreshIntegrations} style={styles.integrationRefresh}>
+          <Text style={styles.integrationRefreshText}>Refresh</Text>
+        </Pressable>
       </View>
+      {integrationsLoading ? <ActivityIndicator color={COLORS.accent} style={styles.integrationLoader} /> : null}
+      {integrationsError ? <Text style={styles.errorText}>{integrationsError}</Text> : null}
+      {!integrationsLoading && integrations.length === 0 && !integrationsError ? (
+        <Text style={styles.settingsDescription}>No integrations were returned by MAX Auth.</Text>
+      ) : null}
+      {integrations.map((integration, index) => {
+        const status = String(integration.status ?? 'COMING_SOON');
+        const entitled = integration.entitled === true;
+        const actionable = integration.actionable === true;
+        const access = String(integration.accessLevel ?? 'NONE');
+        const statusLabel = status === 'AVAILABLE'
+          ? actionable ? 'Available' : entitled ? 'Access included' : 'Plan required'
+          : status === 'IN_DEVELOPMENT' ? 'In development' : 'Coming soon';
+        const features = Array.isArray(integration.features) ? integration.features.slice(0, 2) : [];
+        return (
+          <View key={String(integration.id ?? index)} style={styles.integrationCard}>
+            <View style={styles.integrationCardTop}>
+              <View style={styles.integrationCardCopy}>
+                <Text style={styles.integrationName}>{String(integration.name ?? 'Integration')}</Text>
+                <Text style={styles.integrationProvider}>{String(integration.provider ?? '').replace(/_/g, ' ')}</Text>
+              </View>
+              <Text style={[styles.integrationStatus, actionable && styles.integrationStatusReady]}>{statusLabel}</Text>
+            </View>
+            <Text style={styles.integrationDescription}>{String(integration.description ?? '')}</Text>
+            {features.length ? (
+              <Text style={styles.integrationFeatures}>
+                {features.map(feature => feature && typeof feature === 'object' ? String((feature as Record<string, unknown>).name ?? '') : '').filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
+            <Text style={styles.integrationAccess}>
+              {access === 'FULL' ? 'Full plan access' : access === 'BASIC' ? 'Basic plan access' : 'Not included in current plan'}
+            </Text>
+          </View>
+        );
+      })}
+
       <Pressable style={styles.signOutButton} onPress={onSignOut}>
         <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
