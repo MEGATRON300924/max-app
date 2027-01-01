@@ -1439,6 +1439,13 @@ function SettingsScreen({
   onBack: () => void;
   onSignOut: () => void;
 }): React.JSX.Element {
+  const [integrationSearch, setIntegrationSearch] = useState('');
+  const filteredIntegrations = integrations.filter(integration => {
+    const query = integrationSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [integration.name, integration.category, integration.description, integration.provider]
+      .some(value => String(value ?? '').toLowerCase().includes(query));
+  });
   return (
     <ScrollView style={styles.settingsScreen} contentContainerStyle={styles.settingsContent}>
       <View style={styles.settingsHeading}>
@@ -1515,12 +1522,24 @@ function SettingsScreen({
           <Text style={styles.integrationRefreshText}>Refresh</Text>
         </Pressable>
       </View>
+      <TextInput
+        value={integrationSearch}
+        onChangeText={setIntegrationSearch}
+        placeholder="Search integrations"
+        placeholderTextColor="#778392"
+        style={styles.integrationSearch}
+        autoCapitalize="none"
+        returnKeyType="search"
+      />
       {integrationsLoading ? <ActivityIndicator color={COLORS.accent} style={styles.integrationLoader} /> : null}
       {integrationsError ? <Text style={styles.errorText}>{integrationsError}</Text> : null}
       {!integrationsLoading && integrations.length === 0 && !integrationsError ? (
         <Text style={styles.settingsDescription}>No integrations were returned by MAX Auth.</Text>
       ) : null}
-      {integrations.map((integration, index) => {
+      {!integrationsLoading && integrations.length > 0 && filteredIntegrations.length === 0 ? (
+        <Text style={styles.settingsDescription}>No integrations match that search.</Text>
+      ) : null}
+      {filteredIntegrations.map((integration, index) => {
         const status = String(integration.status ?? 'COMING_SOON');
         const entitled = integration.entitled === true;
         const actionable = integration.actionable === true;
@@ -1763,6 +1782,7 @@ const styles = StyleSheet.create({
   integrationRefresh: {paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9, backgroundColor: '#202B43'},
   integrationRefreshText: {fontSize: 10, color: '#BBD5FF', fontWeight: '700'},
   integrationLoader: {marginVertical: 14},
+  integrationSearch: {minHeight: 42, color: COLORS.text, fontSize: 12, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#10151C', paddingHorizontal: 12, marginBottom: 10},
   integrationCard: {padding: 13, marginBottom: 8, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#11161D', gap: 6},
   integrationCardTop: {flexDirection: 'row', alignItems: 'center', gap: 8},
   integrationCardCopy: {flex: 1},
