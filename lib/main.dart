@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 import 'screens/chat_screen.dart';
+import 'screens/max_shell.dart';
 import 'services/auth_service.dart';
 import 'services/preferences_service.dart';
 
@@ -183,7 +184,7 @@ class _AuthGateState extends State<AuthGate> with SingleTickerProviderStateMixin
 
   @override Widget build(BuildContext context){
     if(_loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
-    if(MaxAuthService.instance.isSignedIn)return ChatScreen(onSignOut:_signOut);
+    if(MaxAuthService.instance.isSignedIn)return MaxShell(onSignOut:_signOut);
     return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Padding(padding:const EdgeInsets.symmetric(horizontal:28,vertical:24),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       _orb(),
       const SizedBox(height:34),
