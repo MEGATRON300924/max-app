@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 CLIENT_ID = "max_client_MK-upBUW5g5FTqiI"
-REDIRECT_URI = "ng.name.maxai.maxchat:/oauthredirect"
+REDIRECT_URI = "com.maxai.ttfl:/oauthredirect"
 REQUESTED_SCOPES = (
     "openid",
     "profile",
