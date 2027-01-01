@@ -156,7 +156,7 @@ export function SchoolsScreen(): React.JSX.Element {
               )}
               <View style={styles.schoolHeadingCopy}>
                 <Text style={styles.schoolName}>{textValue(school.name, 'Your school')}</Text>
-                <Text style={styles.schoolRole}>{textValue(membership.role, 'MEMBER').replaceAll('_', ' ')}</Text>
+                <Text style={styles.schoolRole}>{textValue(membership.role, 'MEMBER').replace(/_/g, ' ')}</Text>
               </View>
               <Text style={styles.verifiedMark}>✓</Text>
             </View>
