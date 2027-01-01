@@ -234,3 +234,29 @@ Last updated: 2026-11-20
 - Updated the active mobile backend base URL to https://ai.max-ai.name.ng/api/v1.
 - TypeScript, ESLint, Jest and Android APK validation are pending CI. No device test or successful APK build is claimed.
 - The inspected school API currently exposes announcements, assignments and timetable; no separate school-events feed route was found in the backend routes reviewed. Timetable is shown as the schedule view rather than inventing an events endpoint.
+
+
+## 2027-01-01 — Merge, notification endpoint correction and Codemagic preparation
+
+- Merged PR #19 into `feat/max-ai-react-native` (merge commit `a242383762f11c101a8d36e7b28b3521372e9978`). The OAuth validator now retries bounded transient HTTP 429/selected 5xx/network failures and respects `Retry-After`; permanent client configuration errors remain fail-fast.
+- Android GitHub Actions now runs the debug APK job on normal push/PR events instead of manual dispatch only. The merge commit's first post-merge run was superseded/cancelled by subsequent commits before APK completion; do not claim that run produced an APK.
+- Updated root `codemagic.yaml` for the existing macOS M2 workflow. It runs TypeScript, ESLint, Jest, live OAuth validation, Android SDK 36/build-tools 36/NDK 27.1.12297006 setup, standalone debug APK assembly, and checks that the APK contains `assets/index.android.bundle`.
+- Updated the README with Codemagic setup steps and the distinction between an internally installable debug APK and a release-signed Play Store artifact.
+- Confirmed there is currently no committed `mobile/package-lock.json`; Codemagic currently uses `npm install`, so dependency resolution is not yet fully locked/reproducible.
+- Inspected MAX Backend `src/app.ts`, `src/routes/events.ts`, and `src/routes/devices.ts`: the device event stream is mounted at `/api/v1/events/device-stream`, uses device-scoped session credentials, and registration returns the device and session structure consumed by the app.
+- Corrected the native notification service's stale legacy Render URL to the canonical `https://ai.max-ai.name.ng/api/v1/events/device-stream`. This fixes a confirmed endpoint mismatch against `mobile/src/config/appConfig.ts` and the current MAX Backend route. Runtime delivery still needs testing on an installed Android build.
+- Current status: GitHub TypeScript/lint/Jest/OAuth checks passed on the PR #19 head; a new post-merge Android build is pending/running after the latest changes. Codemagic itself has not yet been run.
+
+## Remaining release gates — do not mark complete until verified
+
+1. Add and commit a generated npm lockfile, then switch CI/Codemagic to `npm ci`.
+2. Run the Codemagic `max-ai-android` workflow on `feat/max-ai-react-native`; verify the APK artifact and embedded JS bundle, then install and launch it on a physical Android device.
+3. Verify MAX Auth sign-in, redirect callback, refresh rotation, account switching, sign-out/revocation and expiry on-device.
+4. Verify Schools, MAX Code, integrations, account management, attachments, PDF analysis and conversation operations against deployed MAX Auth/MAX Backend routes; correct any route/response-shape mismatches.
+5. Finish chat parity: verify message edit/regenerate, rich blocks/quiz interaction, generated artifacts and downloads, voice input/output and playback; avoid claiming parity based on static code alone.
+6. Validate the native MAX Notifications stream on API 26 and current Android versions, including permission denial, background delivery, network loss/reconnect, session expiry/revocation, app foreground suppression, account switching and battery restrictions.
+7. Implement secure shared MAX identity with native package-signature verification and scoped capability exchange before any MAX-to-MAX token handoff.
+8. Implement and verify MAX Home handoff/capability calls; add opt-in hotword/default-assistant only after the permission, foreground-service, battery and OEM behavior are designed and tested.
+9. Configure a private release keystore in Codemagic Code Signing and add a separate signed release AAB workflow before Play Store submission. Never commit signing credentials.
+10. Complete API 26+ device regression, accessibility, network-failure and release-build checks.
+
