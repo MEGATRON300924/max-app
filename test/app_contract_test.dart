@@ -7,13 +7,14 @@ import 'package:max_ai/models/chat_message.dart';
 import 'package:max_ai/services/auth_service.dart';
 import 'package:max_ai/services/chat_response_service.dart';
 import 'package:max_ai/services/max_api.dart';
+import 'package:max_ai/widgets/chat_welcome_view.dart';
 
 void main() {
   group('Max AI application configuration', () {
     test('uses the dedicated native app identity', () {
       expect(AppConfig.appName, 'Max AI');
-      expect(AppConfig.androidApplicationId, 'ng.name.maxai.max_chat');
-      expect(AppConfig.redirectUri, 'ng.name.maxai.maxchat:/oauthredirect');
+      expect(AppConfig.androidApplicationId, 'com.maxai.ttfl');
+      expect(AppConfig.redirectUri, 'com.maxai.ttfl:/oauthredirect');
       expect(AppConfig.clientId, 'max_client_MK-upBUW5g5FTqiI');
     });
 
@@ -28,7 +29,7 @@ void main() {
       );
       expect(
         AppConfig.backendUri('conversations').toString(),
-        'https://max-backend-z0ee.onrender.com/api/v1/conversations',
+        'https://ai.max-ai.name.ng/api/v1/conversations',
       );
     });
 
@@ -125,6 +126,22 @@ void main() {
       expect(message.isUser, isTrue);
       expect(message.hasArtifact, isFalse);
       expect(message.attachments.single.name, 'notes.txt');
+    });
+  });
+
+  group('Welcome screen parity with the web chat', () {
+    test('rotates the same six prompts as js/chat.js', () {
+      expect(
+        ChatWelcomeView.prompts.map((p) => p.label).toList(),
+        [
+          'surf the web',
+          'manage your smart home',
+          'code',
+          'learn something new',
+          'bring your ideas to life',
+          'Play a song',
+        ],
+      );
     });
   });
 }
