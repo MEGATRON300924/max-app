@@ -237,7 +237,12 @@ export function MobileSettings({
               </View>
             ))}
             {!connected && actionable ? (
-              <Text style={styles.rowHint}>Connection setup is managed by MAX Auth. Open MAX Account Center to connect this provider.</Text>
+              <View style={{gap: 8}}>
+                <Text style={styles.rowHint}>Connection setup is managed securely by MAX Auth.</Text>
+                <Pressable onPress={() => void openAccountCenter()} style={[styles.action, {alignSelf: 'flex-start'}]}>
+                  <Text style={styles.actionText}>Connect in MAX Account Center</Text>
+                </Pressable>
+              </View>
             ) : null}
           </View>
         );
