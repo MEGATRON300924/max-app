@@ -1427,7 +1427,7 @@ function MessageBubble({
             <Pressable onPress={() => Clipboard.setString(message.content)} style={styles.messageAction}>
               <Text style={styles.messageActionText}>Copy</Text>
             </Pressable>
-            <Pressable onPress={() => { void Share.share({message: message.content}); }} style={styles.messageAction}>
+            <Pressable onPress={() => { void Share.share({message: message.content}).catch(() => undefined); }} style={styles.messageAction}>
               <Text style={styles.messageActionText}>Share</Text>
             </Pressable>
           </View>
