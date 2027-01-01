@@ -173,7 +173,7 @@ function AppRoot(): React.JSX.Element {
       })
       .catch(() => {
         if (active) {
-          const defaults = {schools: true, maxCode: true};
+          const defaults = {schools: true, maxCode: true, animations: true};
           tabVisibilityRef.current = defaults;
           setTabVisibility(defaults);
         }
@@ -650,7 +650,6 @@ function AppRoot(): React.JSX.Element {
             tabVisibility={tabVisibility}
             onToggleTab={updateTabVisibility}
             animationsEnabled={tabVisibility.animations}
-            animationsEnabled={tabVisibility.animations}
             onToggleNotifications={toggleNotifications}
             onBack={() => setScreen('chat')}
             onSignOut={signOut}
@@ -667,7 +666,7 @@ function AppRoot(): React.JSX.Element {
             {messages.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.welcomeIntro}>
-                  {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={false} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
+                  {orbUnavailable ? <Image source={require('./assets/maxai-dark.png')} style={styles.welcomeOrb} resizeMode="contain" /> : <Video source={{uri: 'https://chat.max-ai.name.ng/max-orb.webm'}} style={styles.welcomeOrb} resizeMode="contain" repeat muted paused={!tabVisibility.animations} poster="https://chat.max-ai.name.ng/maxai-dark.png" posterResizeMode="contain" onError={() => setOrbUnavailable(true)} />}
                   <Text style={styles.welcomeEyebrow} accessibilityLabel="The Max AI Ecosystem">
                     <Text style={styles.welcomeThe}>The </Text><Text style={styles.welcomeM}>M</Text><Text style={styles.welcomeA}>a</Text><Text style={styles.welcomeX}>x</Text><Text style={styles.welcomeEcosystem}> AI Ecosystem</Text>
                   </Text>
