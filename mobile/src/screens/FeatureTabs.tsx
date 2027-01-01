@@ -456,8 +456,6 @@ export function MaxCodeScreen(): React.JSX.Element {
               <View style={styles.planIdentityRow}>
                 {isMaxOneIncluded ? <OnePlanLogo width={28} height={28} /> : <MaxCodeLogo width={28} height={28} />}
                 <BasePlanIcon width={19} height={19} />
-                <BasePlanIcon width={19} height={19} />
-                <BasePlanIcon width={19} height={19} />
                 <View style={styles.projectCopy}>
                   <Text style={styles.planEyebrow}>YOUR MAX CODE PLAN</Text>
                   <Text style={styles.planSummaryTitle}>
