@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -7,6 +8,23 @@ import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 
+class MaxAuthException implements Exception {
+  const MaxAuthException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+bool _isInvalidRefreshGrant(Object error) {
+  final message = error.toString().toLowerCase();
+  return message.contains('invalid_grant') ||
+      message.contains('invalid refresh token') ||
+      RegExp(r'refresh token.{0,20}(invalid|expired)').hasMatch(message);
+}
+
 class MaxUser {
   const MaxUser({
     required this.id,
@@ -14,6 +32,7 @@ class MaxUser {
     required this.email,
     this.picture,
     this.betaTesterApproved = false,
+    this.schoolAccess = false,
   });
 
   final String id;
@@ -21,6 +40,7 @@ class MaxUser {
   final String email;
   final String? picture;
   final bool betaTesterApproved;
+  final bool schoolAccess;
 
   factory MaxUser.fromJson(Map<String, dynamic> json) {
     return MaxUser(
@@ -37,6 +57,13 @@ class MaxUser {
       betaTesterApproved: json['betaTesterApproved'] == true ||
           json['beta_tester_approved'] == true ||
           json['betaStatus'] == 'approved',
+      // Fail closed: only explicit MAX Auth entitlement claims enable Schools.
+      schoolAccess: json['schoolAccess'] == true ||
+          json['school_access'] == true ||
+          json['isSchoolMember'] == true ||
+          json['is_school_member'] == true ||
+          json['schoolPlanActive'] == true ||
+          json['school_plan_active'] == true,
     );
   }
 }
@@ -66,34 +93,60 @@ class MaxAuthService {
 
   MaxUser? user;
 
+  /// Bumped whenever the signed-in state may have changed so the UI can
+  /// switch between the guest experience and the signed-in experience.
+  final ValueNotifier<int> changes = ValueNotifier<int>(0);
+  void _notifyChanged() => changes.value++;
+
   String? get accessToken => _accessToken;
   bool get isSignedIn => _accessToken != null && user != null;
 
   Future<void> initialize() async {
-    _accessToken = await _storage.read(key: _accessTokenKey);
-    _refreshToken = await _storage.read(key: _refreshTokenKey);
-
-    final expiry = await _storage.read(key: _expiryKey);
-    _accessTokenExpiresAt =
-        expiry == null ? null : DateTime.tryParse(expiry)?.toUtc();
-
     try {
-      if (_refreshToken != null && _tokenNeedsRefresh) {
+      await _initializeInternal();
+    } finally {
+      _notifyChanged();
+    }
+  }
+
+  Future<void> _initializeInternal() async {
+    try {
+      _accessToken = await _storage.read(key: _accessTokenKey);
+      _refreshToken = await _storage.read(key: _refreshTokenKey);
+      final expiry = await _storage.read(key: _expiryKey);
+      _accessTokenExpiresAt =
+          expiry == null ? null : DateTime.tryParse(expiry)?.toUtc();
+    } catch (_) {
+      // Secure-storage or device errors should not erase a persisted session.
+      return;
+    }
+
+    if (_accessToken == null && _refreshToken == null) return;
+
+    if (_tokenNeedsRefresh) {
+      try {
         final refreshed = await refresh();
         if (!refreshed && !_hasUsableAccessToken) {
           await _clearSession();
           return;
         }
+      } catch (_) {
+        // Keep credentials when the token endpoint is temporarily unreachable.
+        if (!_hasUsableAccessToken) return;
       }
+    }
 
-      if (_hasUsableAccessToken) {
-        await _loadUser();
-      } else {
+    if (!_hasUsableAccessToken) {
+      await _clearSession();
+      return;
+    }
+
+    try {
+      await _loadUser();
+    } catch (error) {
+      if (error is MaxAuthException && error.statusCode == 401) {
         await _clearSession();
       }
-    } catch (_) {
-      // A stale or revoked local session must not block the sign-in screen.
-      await _clearSession();
     }
   }
 
@@ -113,6 +166,14 @@ class MaxAuthService {
   }
 
   Future<void> signIn() async {
+    try {
+      await _signInInternal();
+    } finally {
+      _notifyChanged();
+    }
+  }
+
+  Future<void> _signInInternal() async {
     if (AppConfig.clientId.isEmpty) {
       throw Exception('The Max AI Android OAuth client ID is not configured.');
     }
@@ -140,23 +201,45 @@ class MaxAuthService {
       refreshToken: result?.refreshToken,
       expiresAt: result?.accessTokenExpirationDateTime,
     );
-    await _loadUser();
+    try {
+      await _loadUser();
+    } catch (error) {
+      if (error is MaxAuthException && error.statusCode == 401) {
+        await _clearSession();
+      }
+      rethrow;
+    }
   }
 
   Future<String> requireAccessToken() async {
-    if (!_tokenNeedsRefresh && _accessToken != null) {
-      return _accessToken!;
+    if (_tokenNeedsRefresh) {
+      try {
+        final refreshed = await refresh();
+        if (!refreshed && !_hasUsableAccessToken) {
+          throw Exception('Your MAX Account session has expired. Sign in again.');
+        }
+      } catch (error) {
+        if (!_hasUsableAccessToken) rethrow;
+      }
     }
 
-    if (await refresh() && _accessToken != null) {
+    final token = _accessToken;
+    if (token == null || !_hasUsableAccessToken) {
+      throw Exception('Your MAX Account session has expired. Sign in again.');
+    }
+    return token;
+  }
+
+  Future<String> refreshAfterUnauthorized(String rejectedToken) async {
+    if (_accessToken != rejectedToken && _hasUsableAccessToken && _accessToken != null) {
       return _accessToken!;
     }
-
-    if (_hasUsableAccessToken && _accessToken != null) {
-      return _accessToken!;
+    final refreshed = await refresh();
+    if (!refreshed || _accessToken == null) {
+      await _clearSession();
+      throw Exception('Your MAX Account session has expired. Sign in again.');
     }
-
-    throw Exception('Your MAX Account session has expired. Sign in again.');
+    return _accessToken!;
   }
 
   Future<bool> refresh() {
@@ -199,10 +282,13 @@ class MaxAuthService {
         refreshToken: result?.refreshToken ?? refreshToken,
         expiresAt: result?.accessTokenExpirationDateTime,
       );
-      await _loadUser();
       return true;
-    } catch (_) {
-      return false;
+    } catch (error) {
+      if (_isInvalidRefreshGrant(error)) {
+        await _clearSession();
+        return false;
+      }
+      rethrow;
     }
   }
 
@@ -231,16 +317,24 @@ class MaxAuthService {
   }
 
   Future<void> _loadUser() async {
-    final token = _accessToken;
+    var token = _accessToken;
     if (token == null) return;
 
-    final response = await _http.get(
-      Uri.parse(AppConfig.userInfoEndpoint),
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    ).timeout(const Duration(seconds: 20));
+    Future<http.Response> fetchUserInfo(String accessToken) {
+      return _http.get(
+        Uri.parse(AppConfig.userInfoEndpoint),
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $accessToken',
+        },
+      ).timeout(const Duration(seconds: 20));
+    }
+
+    var response = await fetchUserInfo(token);
+    if (response.statusCode == 401) {
+      token = await refreshAfterUnauthorized(token);
+      response = await fetchUserInfo(token);
+    }
 
     dynamic decoded;
     try {
@@ -264,7 +358,10 @@ class MaxAuthService {
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         payload is! Map) {
-      throw Exception('MAX Auth could not verify this account.');
+      throw MaxAuthException(
+        'MAX Auth could not verify this account.',
+        statusCode: response.statusCode,
+      );
     }
 
     final parsed = MaxUser.fromJson(Map<String, dynamic>.from(payload));
@@ -275,6 +372,14 @@ class MaxAuthService {
   }
 
   Future<void> signOut() async {
+    try {
+      await _signOutInternal();
+    } finally {
+      _notifyChanged();
+    }
+  }
+
+  Future<void> _signOutInternal() async {
     final refreshToken = _refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
       try {
@@ -299,6 +404,11 @@ class MaxAuthService {
   }
 
   Future<void> _clearSession() async {
+    await _clearSessionInternal();
+    _notifyChanged();
+  }
+
+  Future<void> _clearSessionInternal() async {
     _accessToken = null;
     _refreshToken = null;
     _accessTokenExpiresAt = null;
