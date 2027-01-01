@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_welcome_view.dart';
 import '../widgets/chat_drawer.dart';
+import '../widgets/max_composer.dart';
+import '../widgets/max_top_bar.dart';
 import '../models/chat_message.dart';
 import '../services/auth_service.dart';
 import '../services/max_api.dart';
@@ -17,6 +19,7 @@ import '../services/voice_service.dart';
 import '../services/attachment_service.dart';
 import '../services/preferences_service.dart';
 import 'settings_screen.dart';
+import 'plans_screen.dart';
 import 'workspace_screen.dart';
 
 class ChatScreen extends StatefulWidget{
@@ -629,11 +632,10 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   }
 
   @override void dispose(){_welcomeTimer?.cancel();_taskTimer?.cancel();_orbController.dispose();_api.dispose();_input.dispose();_scroll.dispose();_conversationSearch.dispose();super.dispose();}
-  @override Widget build(BuildContext context){
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar:AppBar(leading:Builder(builder:(c)=>IconButton(onPressed:()=>Scaffold.of(c).openDrawer(),icon:const Icon(Icons.menu))),centerTitle:true,
-        title:Row(mainAxisSize:MainAxisSize.min,children:[_animatedOrb(25),const SizedBox(width:8),const Text('MAX AI',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16))]),
-        actions:[IconButton(onPressed:_newChat,tooltip:'New chat',icon:const Icon(Icons.add_comment_outlined))]),
+      backgroundColor: Colors.black,
       drawer: ChatDrawer(
         user: MaxAuthService.instance.user,
         conversations: _conversations,
@@ -663,19 +665,64 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         },
         onSignOut: _signOut,
       ),
-      body:Column(children:[
-        Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_messages.isEmpty
-          ?_welcomeView()
-          :ListView.builder(controller:_scroll,padding:const EdgeInsets.fromLTRB(16,18,16,24),itemCount:_messages.length,itemBuilder:(c,i)=>_bubble(_messages[i]))),
-        if(_error!=null)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:5),child:Text(_error!,style:const TextStyle(color:Color(0xFFFCA5A5),fontSize:12))),
-        if(_attachments.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(14,6,14,0),child:Wrap(spacing:6,runSpacing:4,children:_attachments.map((f)=>InputChip(label:Text(f.name,overflow:TextOverflow.ellipsis),onDeleted:_sending?null:()=>setState(()=>_attachments.remove(f)))).toList())),
-        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Container(decoration:BoxDecoration(color:const Color(0xFF17171B),borderRadius:BorderRadius.circular(24),border:Border.all(color:const Color(0xFF303038))),child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-          IconButton(onPressed:_sending?null:_pickFiles,tooltip:'Attach files',icon:const Icon(Icons.attach_file,color:Colors.white70)),Expanded(child:TextField(controller:_input,minLines:1,maxLines:6,textCapitalization:TextCapitalization.sentences,onSubmitted:(_)=>_send(),decoration:const InputDecoration(hintText:'Message MAX…',filled:false,border:InputBorder.none))),
-          IconButton(onPressed:_sending?null:_toggleVoiceInput,tooltip:_listening?'Stop voice input':'Voice input',icon:Icon(_listening?Icons.mic:Icons.mic_none,color:_listening?const Color(0xFF60A5FA):Colors.white70)),
-          Padding(padding:const EdgeInsets.all(7),child:IconButton.filled(onPressed:_sending||_loading?null:_send,icon:Icon(_sending?Icons.hourglass_top:Icons.arrow_upward),style:IconButton.styleFrom(backgroundColor:const Color(0xFF2563EB))))
-        ])))),
-        const Padding(padding:EdgeInsets.only(bottom:8),child:Text('MAX can make mistakes. Check important information.',style:TextStyle(color:Colors.white30,fontSize:10))),
-      ]),
+      body: Column(
+        children: [
+          Builder(
+            builder: (scaffoldContext) => MaxTopBar(
+              onMenu: () => Scaffold.of(scaffoldContext).openDrawer(),
+              onUpgrade: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PlansScreen()),
+              ),
+              onShare: () => _exportConversation(),
+              onProfile: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              ),
+              canShare: _messages.isNotEmpty,
+              avatarUrl: MaxAuthService.instance.user?.picture,
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _messages.isEmpty
+                    ? _welcomeView()
+                    : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) => _bubble(_messages[index]),
+                      ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
+              ),
+            ),
+          MaxComposer(
+            controller: _input,
+            attachments: _attachments,
+            sending: _sending,
+            loading: _loading,
+            listening: _listening,
+            onSend: _send,
+            onAttach: _pickFiles,
+            onVoice: _toggleVoiceInput,
+            onRemoveAttachment: (file) => setState(() => _attachments.remove(file)),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'MAX can make mistakes. Check important information.',
+              style: TextStyle(color: Colors.white30, fontSize: 10),
+            ),
+          ),
+        ],
+      ),
     );
   }
   Widget _welcomeView() => ChatWelcomeView(
