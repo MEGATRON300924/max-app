@@ -231,7 +231,7 @@ export class MaxApi {
   }
 
   async maxAuthNotifications(): Promise<JsonMap> {
-    return asMap(await this.authRequest('notifications?page=1&limit=10'));
+    return asMap(await this.authRequest('notifications?page=1&limit=50'));
   }
 
   async markMaxAuthNotificationRead(notificationId: string): Promise<void> {
