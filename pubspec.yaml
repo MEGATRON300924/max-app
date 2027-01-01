@@ -37,6 +37,7 @@ flutter:
     - assets/max-orb.webm
     - assets/max-ai-icon.png
     - assets/max-code-icon.svg
+    - assets/building-icon.svg
 flutter_launcher_icons:
   android: true
   ios: false
