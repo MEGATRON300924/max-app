@@ -309,7 +309,7 @@ export function MaxCodeScreen(): React.JSX.Element {
   const purchaseSource = textValue(activeSubscription.purchaseSource).toUpperCase();
   const codeExpiry = isMaxOneIncluded
     ? formatDate(baseSubscription.currentPeriodEnd)
-    : formatDate(activeSubscription.currentPeriodEnd || usage.periodEnd);
+    : formatDate(activeSubscription.currentPeriodEnd);
   const usageLimit = Number(usage.limit ?? usage.allowance ?? 0);
   const usageUsed = Number(usage.used ?? usage.consumed ?? 0);
   const usagePercent = usageLimit > 0 ? Math.max(0, Math.min(100, usageUsed / usageLimit * 100)) : 0;
@@ -465,6 +465,7 @@ export function MaxCodeScreen(): React.JSX.Element {
                 </View>
               </View>
               <Text style={styles.planSummaryMeta}>
+                {isMaxOneIncluded ? 'MAX One membership · ' : 'MAX ' + basePlan.label + ' membership · '}
                 {usageLimit > 0 ? usageUsed.toLocaleString() + ' of ' + usageLimit.toLocaleString() + ' monthly requests used' : 'Your coding usage and subscription are managed by MAX Auth.'}
               </Text>
               {codeExpiry ? <Text style={styles.planExpiry}>{isMaxOneIncluded ? 'MAX One plan period ends ' : activeSubscription.cancelAtPeriodEnd === true ? 'MAX Code access ends ' : 'MAX Code renews '}{codeExpiry}</Text> : null}
