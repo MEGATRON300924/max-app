@@ -225,6 +225,17 @@ export function MaxCodeScreen(): React.JSX.Element {
   const [catalog, setCatalog] = useState<JsonMap | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState('');
+  const [fileEditorOpen, setFileEditorOpen] = useState(false);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [fileSaving, setFileSaving] = useState(false);
+  const [editingFile, setEditingFile] = useState<JsonMap | null>(null);
+  const [editingPath, setEditingPath] = useState('');
+  const [editingContent, setEditingContent] = useState('');
+  const [generationPrompt, setGenerationPrompt] = useState('');
+  const [generationBusy, setGenerationBusy] = useState(false);
+  const [generationJobs, setGenerationJobs] = useState<JsonMap[]>([]);
+  const [buildJobs, setBuildJobs] = useState<JsonMap[]>([]);
+  const [buildBusy, setBuildBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -294,9 +305,15 @@ export function MaxCodeScreen(): React.JSX.Element {
     if (!id) return;
     setDetailLoading(true);
     try {
-      const detail = await maxApi.maxCodeProject(id);
+      const [detail, nextGenerationJobs, nextBuildJobs] = await Promise.all([
+        maxApi.maxCodeProject(id),
+        maxApi.maxCodeGenerationJobs(id).catch(() => []),
+        maxApi.maxCodeBuildHistory(id).catch(() => []),
+      ]);
       const files = Array.isArray(detail.files) ? detail.files.map(mapValue) : [];
       setProjectFiles(files);
+      setGenerationJobs(nextGenerationJobs);
+      setBuildJobs(nextBuildJobs);
       setSelectedProject({...project, ...detail});
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not open this project.');
@@ -304,6 +321,77 @@ export function MaxCodeScreen(): React.JSX.Element {
       setDetailLoading(false);
     }
   }, []);
+
+  const openProjectFile = useCallback(async (file: JsonMap) => {
+    const projectId = textValue(selectedProject?.id);
+    const fileId = textValue(file.id);
+    if (!projectId || !fileId) return;
+    setFileLoading(true);
+    try {
+      const fullFile = await maxApi.maxCodeProjectFile(projectId, fileId);
+      setEditingFile(fullFile);
+      setEditingPath(textValue(fullFile.path));
+      setEditingContent(textValue(fullFile.content));
+      setFileEditorOpen(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not open this source file.');
+    } finally {
+      setFileLoading(false);
+    }
+  }, [selectedProject]);
+
+  const saveProjectFile = useCallback(async () => {
+    const projectId = textValue(selectedProject?.id);
+    if (!projectId || !editingPath.trim() || fileSaving) return;
+    setFileSaving(true);
+    try {
+      await maxApi.saveMaxCodeProjectFile(projectId, {
+        path: editingPath.trim(),
+        content: editingContent,
+        mimeType: textValue(editingFile?.mimeType) || undefined,
+      });
+      const detail = await maxApi.maxCodeProject(projectId);
+      setProjectFiles(Array.isArray(detail.files) ? detail.files.map(mapValue) : []);
+      setFileEditorOpen(false);
+      setEditingFile(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save this source file.');
+    } finally {
+      setFileSaving(false);
+    }
+  }, [editingContent, editingFile, editingPath, fileSaving, selectedProject]);
+
+  const runProjectGeneration = useCallback(async () => {
+    const projectId = textValue(selectedProject?.id);
+    const prompt = generationPrompt.trim();
+    if (!projectId || !prompt || generationBusy) return;
+    setGenerationBusy(true);
+    setError('');
+    try {
+      await maxApi.generateMaxCodeProjectTask(projectId, prompt, true);
+      setGenerationPrompt('');
+      setGenerationJobs(await maxApi.maxCodeGenerationJobs(projectId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start the MAX Code task.');
+    } finally {
+      setGenerationBusy(false);
+    }
+  }, [generationBusy, generationPrompt, selectedProject]);
+
+  const startAndroidBuild = useCallback(async (format: 'APK' | 'AAB') => {
+    const projectId = textValue(selectedProject?.id);
+    if (!projectId || buildBusy) return;
+    setBuildBusy(true);
+    setError('');
+    try {
+      await maxApi.startMaxCodeAndroidBuild(projectId, format);
+      setBuildJobs(await maxApi.maxCodeBuildHistory(projectId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not queue the Android build.');
+    } finally {
+      setBuildBusy(false);
+    }
+  }, [buildBusy, selectedProject]);
 
   return (
     <View style={styles.screen}>
@@ -455,19 +543,80 @@ export function MaxCodeScreen(): React.JSX.Element {
               </View>
               <Pressable onPress={() => setSelectedProject(null)}><Text style={styles.closeButton}>×</Text></Pressable>
             </View>
-            {detailLoading ? <ActivityIndicator color={palette.accent} /> : null}
-            {projectFiles.length === 0 ? <EmptyLine>No source files have been added yet.</EmptyLine> :
+            {detailLoading || fileLoading ? <ActivityIndicator color={palette.accent} /> : null}
+            {projectFiles.length === 0 ? <EmptyLine>No source files have been added yet. Ask MAX to create files or add a source file from the editor.</EmptyLine> :
               <ScrollView style={styles.fileList}>
                 {projectFiles.slice(0, 50).map((file, index) => (
-                  <View key={textValue(file.id, String(index))} style={styles.fileRow}>
+                  <Pressable key={textValue(file.id, String(index))} style={styles.fileRow} onPress={() => void openProjectFile(file)}>
                     <Text style={styles.fileGlyph}>▤</Text>
                     <View style={styles.projectCopy}>
                       <Text style={styles.fileName}>{textValue(file.path, 'Project file')}</Text>
                       <Text style={styles.feedMeta}>{textValue(file.mimeType)}</Text>
                     </View>
-                  </View>
+                    <Text style={styles.chevron}>›</Text>
+                  </Pressable>
                 ))}
               </ScrollView>}
+            <View style={styles.workspaceActions}>
+              <Text style={styles.sectionTitle}>Ask MAX to work on this project</Text>
+              <TextInput value={generationPrompt} onChangeText={setGenerationPrompt}
+                placeholder="Describe the feature, fix or change you want…"
+                placeholderTextColor={palette.muted} multiline style={styles.generationInput} />
+              <Pressable disabled={!generationPrompt.trim() || generationBusy}
+                onPress={() => void runProjectGeneration()}
+                style={[styles.primaryAction, (!generationPrompt.trim() || generationBusy) && styles.disabledAction]}>
+                {generationBusy ? <ActivityIndicator color="#08111D" /> : <Text style={styles.primaryActionText}>Start MAX Code task</Text>}
+              </Pressable>
+            </View>
+            {generationJobs.length ? (
+              <View style={styles.workspaceActions}>
+                <Text style={styles.sectionTitle}>Recent coding tasks</Text>
+                {generationJobs.slice(0, 3).map((job, index) => (
+                  <FeedCard key={textValue(job.id, String(index))}
+                    title={textValue(job.stage, textValue(job.status, 'MAX Code task'))}
+                    detail={textValue(job.summary, textValue(job.errorMessage))}
+                    meta={textValue(job.status) + (typeof job.progress === 'number' ? ' · ' + job.progress + '%' : '')} />
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.workspaceActions}>
+              <Text style={styles.sectionTitle}>Android builds</Text>
+              <Text style={styles.feedMeta}>Builds are queued on MAX's isolated build workers. A compatible Android or Flutter project is required.</Text>
+              <View style={styles.buildButtons}>
+                <Pressable disabled={buildBusy} style={[styles.secondaryAction, buildBusy && styles.disabledAction]} onPress={() => void startAndroidBuild('APK')}>
+                  <Text style={styles.secondaryActionText}>Build APK</Text>
+                </Pressable>
+                <Pressable disabled={buildBusy} style={[styles.secondaryAction, buildBusy && styles.disabledAction]} onPress={() => void startAndroidBuild('AAB')}>
+                  <Text style={styles.secondaryActionText}>Build AAB</Text>
+                </Pressable>
+              </View>
+              {buildJobs.slice(0, 3).map((job, index) => (
+                <FeedCard key={textValue(job.id, String(index))}
+                  title={textValue(job.format, 'Android build') + ' · ' + textValue(job.status)}
+                  detail={textValue(job.stage, textValue(job.errorMessage))}
+                  meta={typeof job.progress === 'number' ? job.progress + '%' : textValue(job.createdAt)} />
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={fileEditorOpen} transparent animationType="slide" onRequestClose={() => setFileEditorOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.editorSheet}>
+            <View style={styles.sheetHeading}>
+              <Text style={styles.dialogTitle}>Project file</Text>
+              <Pressable onPress={() => setFileEditorOpen(false)}><Text style={styles.closeButton}>×</Text></Pressable>
+            </View>
+            <TextInput value={editingPath} onChangeText={setEditingPath}
+              placeholder="src/index.ts" placeholderTextColor={palette.muted} style={styles.projectInput} />
+            <TextInput value={editingContent} onChangeText={setEditingContent}
+              multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false}
+              style={styles.codeEditor} placeholder="Write your source code…" placeholderTextColor={palette.muted} />
+            <Pressable disabled={fileSaving || !editingPath.trim()} onPress={() => void saveProjectFile()}
+              style={[styles.primaryAction, (fileSaving || !editingPath.trim()) && styles.disabledAction]}>
+              {fileSaving ? <ActivityIndicator color="#08111D" /> : <Text style={styles.primaryActionText}>Save file</Text>}
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -551,6 +700,11 @@ const styles = StyleSheet.create({
   fileList: {maxHeight: 420},
   fileRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border, gap: 10},
   fileGlyph: {color: palette.accent, fontSize: 18},
+  workspaceActions: {marginTop: 18, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border},
+  generationInput: {minHeight: 78, maxHeight: 150, color: palette.text, backgroundColor: palette.raised, borderWidth: 1, borderColor: palette.border, borderRadius: 11, padding: 11, marginTop: 10, textAlignVertical: 'top'},
+  buildButtons: {flexDirection: 'row', gap: 8, marginTop: 4},
+  editorSheet: {height: '86%', backgroundColor: palette.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: palette.border},
+  codeEditor: {flex: 1, color: palette.text, backgroundColor: '#0B0D11', borderRadius: 10, borderWidth: 1, borderColor: palette.border, padding: 12, marginTop: 10, fontFamily: 'monospace', fontSize: 12, lineHeight: 18},
   fileName: {color: palette.text, fontSize: 12, fontWeight: '600'},
 });
  + amount.toFixed(2);
