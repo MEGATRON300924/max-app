@@ -121,6 +121,15 @@ function decodeEventData(raw: string): unknown {
   }
 }
 
+function asMapList(value: unknown): JsonMap[] {
+  if (Array.isArray(value)) return value.map(asMap).filter(item => Object.keys(item).length > 0);
+  const root = asMap(value);
+  for (const key of ['items', 'memberships', 'projects', 'announcements', 'assignments', 'timetable']) {
+    if (Array.isArray(root[key])) return (root[key] as unknown[]).map(asMap);
+  }
+  return [];
+}
+
 export class MaxApi {
   private headers(token: string): Record<string, string> {
     return {
@@ -152,6 +161,69 @@ export class MaxApi {
       );
     }
     return unwrapData(payload);
+  }
+
+  private async authRequest(path: string, init: RequestInit = {}): Promise<unknown> {
+    let token = await maxAuth.getAccessToken();
+    const send = (accessToken: string) => fetch(apiUrl(AppConfig.authBase, path), {
+      ...init,
+      headers: {
+        ...(init.headers as Record<string, string> | undefined),
+        ...this.headers(accessToken),
+      },
+    });
+    let response = await send(token);
+    if (response.status === 401) {
+      token = await maxAuth.refreshAfterUnauthorized(token);
+      response = await send(token);
+    }
+    const payload: unknown = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new MaxApiError(
+        errorMessage(payload, `MAX Auth request failed (${response.status}).`),
+        response.status,
+      );
+    }
+    return unwrapData(payload);
+  }
+
+  async subscriptionMe(): Promise<JsonMap> {
+    return asMap(await this.authRequest('subscriptions/me'));
+  }
+
+  async maxCodeSummary(): Promise<JsonMap> {
+    return asMap(await this.authRequest('subscriptions/max-code'));
+  }
+
+  async schoolMemberships(): Promise<JsonMap[]> {
+    return asMapList(await this.request('schools'));
+  }
+
+  async schoolAnnouncements(schoolId: string): Promise<JsonMap[]> {
+    return asMapList(await this.request(`schools/${encodeURIComponent(schoolId)}/announcements`));
+  }
+
+  async schoolAssignments(schoolId: string): Promise<JsonMap[]> {
+    return asMapList(await this.request(`schools/${encodeURIComponent(schoolId)}/assignments`));
+  }
+
+  async schoolTimetable(schoolId: string): Promise<JsonMap[]> {
+    return asMapList(await this.request(`schools/${encodeURIComponent(schoolId)}/timetable`));
+  }
+
+  async maxCodeProjects(): Promise<JsonMap[]> {
+    return asMapList(await this.request('projects'));
+  }
+
+  async maxCodeProject(projectId: string): Promise<JsonMap> {
+    return asMap(await this.request(`projects/${encodeURIComponent(projectId)}`));
+  }
+
+  async createMaxCodeProject(name: string): Promise<JsonMap> {
+    return asMap(await this.request('projects', {
+      method: 'POST',
+      body: JSON.stringify({name}),
+    }));
   }
 
   async registerDevice(externalDeviceId: string): Promise<{
