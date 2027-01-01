@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
@@ -18,6 +19,8 @@ import '../services/attachment_service.dart';
 import '../services/preferences_service.dart';
 import 'settings_screen.dart';
 import 'workspace_screen.dart';
+import 'feature_tabs_screen.dart';
+import '../widgets/max_code_tab_button.dart';
 
 class ChatScreen extends StatefulWidget{
   const ChatScreen({super.key,required this.onSignOut});final Future<void> Function() onSignOut;
@@ -36,7 +39,38 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
   int _taskElapsedSeconds=0;
   Timer? _taskTimer;
   final List<ChatMessage> _messages=[];final List<PlatformFile> _attachments=[];List<Map<String,dynamic>> _conversations=[];String? _conversationId;bool _loading=true,_sending=false,_betaFeatures=false,_temporaryConversation=false;String? _error;
-  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:9))..repeat();_welcomeTimer=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&_messages.isEmpty)setState(()=>_welcomeIndex=(_welcomeIndex+1)%ChatWelcomeView.promptCount);});_initializeChat();}
+  String _activeTab = 'home';
+  bool _canSchools = false;
+  bool _canCode = false;
+  @override void initState(){super.initState();_orbController=AnimationController(vsync:this,duration:const Duration(seconds:9))..repeat();_welcomeTimer=Timer.periodic(const Duration(seconds:5),(_){if(mounted&&_messages.isEmpty)setState(()=>_welcomeIndex=(_welcomeIndex+1)%ChatWelcomeView.promptCount);});_initializeChat();unawaited(_loadFeatureAccess());}
+  Future<void> _loadFeatureAccess() async {
+    var isStudentPlan = false;
+    var hasSchoolMembership = false;
+    var hasMaxCode = false;
+    try {
+      final entitlement = await _api.subscriptionMe();
+      isStudentPlan = entitlement['tier']?.toString().toUpperCase() == 'STUDENT';
+    } catch (_) {}
+    try {
+      final memberships = await _api.schoolMemberships();
+      hasSchoolMembership = memberships.any((item) {
+        final school = item['school'];
+        return item['status']?.toString().toUpperCase() == 'ACTIVE' && school is Map && school['status']?.toString().toUpperCase() == 'ACTIVE';
+      });
+    } catch (_) {}
+    try {
+      final summary = await _api.maxCodeSummary();
+      hasMaxCode = summary['enabled'] == true;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _canSchools = isStudentPlan || hasSchoolMembership;
+      _canCode = hasMaxCode;
+      if (_activeTab == 'schools' && !_canSchools) _activeTab = 'home';
+      if (_activeTab == 'code' && !_canCode) _activeTab = 'home';
+    });
+  }
+
   Future<void> _initializeChat() async {
     setState(() => _loading = true);
     _betaFeatures = await MaxPreferences.getBool('betaFeatures', fallback: false);
@@ -663,7 +697,7 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         },
         onSignOut: _signOut,
       ),
-      body:Column(children:[
+      body: _activeTab == 'schools' ? MaxSchoolsTab(api: _api) : _activeTab == 'code' ? MaxCodeTab(api: _api) : Column(children:[
         Expanded(child:_loading?const Center(child:CircularProgressIndicator()):_messages.isEmpty
           ?_welcomeView()
           :ListView.builder(controller:_scroll,padding:const EdgeInsets.fromLTRB(16,18,16,24),itemCount:_messages.length,itemBuilder:(c,i)=>_bubble(_messages[i]))),
@@ -676,8 +710,93 @@ class _ChatScreenState extends State<ChatScreen> with SingleTickerProviderStateM
         ])))),
         const Padding(padding:EdgeInsets.only(bottom:8),child:Text('MAX can make mistakes. Check important information.',style:TextStyle(color:Colors.white30,fontSize:10))),
       ]),
+      bottomNavigationBar: (_canSchools || _canCode)
+          ? SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF0E0E12),
+                  border: Border(top: BorderSide(color: Color(0xFF25252C))),
+                ),
+                child: Row(children: [
+                  Expanded(child: _navigationItem('home', 'Home', Icons.home_outlined)),
+                  if (_canSchools) Expanded(child: _schoolsNavigationItem()),
+                  if (_canCode) Expanded(
+                    child: MaxCodeTabButton(
+                      selected: _activeTab == 'code',
+                      onTap: () => setState(() => _activeTab = 'code'),
+                    ),
+                  ),
+                ]),
+              ),
+            )
+          : null,
     );
   }
+
+  Widget _navigationItem(String tab, String label, IconData icon) {
+    final selected = _activeTab == tab;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _activeTab = tab),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF202B43) : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 23, color: selected ? const Color(0xFFF4F7FF) : const Color(0xFF9CA3AF)),
+            const SizedBox(height: 4),
+            Text(label, style: TextStyle(
+              color: selected ? const Color(0xFFF4F7FF) : const Color(0xFF9CA3AF),
+              fontSize: 10.5, height: 1,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _schoolsNavigationItem() {
+    final selected = _activeTab == 'schools';
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'MAX AI for Schools',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _activeTab = 'schools'),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF202B43) : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SvgPicture.asset('assets/building-icon.svg', width: 24, height: 24, semanticsLabel: 'MAX AI for Schools'),
+            const SizedBox(height: 4),
+            Text('Schools', style: TextStyle(
+              color: selected ? const Color(0xFFF4F7FF) : const Color(0xFF9CA3AF),
+              fontSize: 10.5, height: 1,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _welcomeView() => ChatWelcomeView(
         animation: _orbController,
         promptIndex: _welcomeIndex,
