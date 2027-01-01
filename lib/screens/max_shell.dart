@@ -23,7 +23,9 @@ abstract final class MaxNav {
 /// Signed-out users land directly in the guest chat (no welcome gate).
 /// Signed-in users get Home, conditional Schools, Max Code and Settings.
 class MaxShell extends StatefulWidget {
-  const MaxShell({super.key});
+  const MaxShell({super.key, this.onSignOut});
+
+  final Future<void> Function()? onSignOut;
 
   @override
   State<MaxShell> createState() => _MaxShellState();
@@ -37,8 +39,12 @@ class _MaxShellState extends State<MaxShell> {
     _visited
       ..clear()
       ..add(MaxTab.chat);
-    await MaxAuthService.instance.signOut();
-    await MaxUiPreferences.load();
+    if (widget.onSignOut != null) {
+      await widget.onSignOut!();
+    } else {
+      await MaxAuthService.instance.signOut();
+      await MaxUiPreferences.load();
+    }
   }
 
   @override
