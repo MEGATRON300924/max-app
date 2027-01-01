@@ -16,6 +16,8 @@ export const AppConfig = {
     'account:read',
     'identity:read',
     'memory:read',
+    'connected-apps:read',
+    'connected-apps:write',
   ],
 } as const;
 
