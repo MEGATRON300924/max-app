@@ -15,6 +15,36 @@ workflows:
           include: true
           source: true
     scripts:
+      - name: Generate Android platform scaffold
+        script: flutter create --platforms=android --org com.maxai --project-name ttfl .
+      - name: Configure Android identity and AppAuth callback
+        script: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle.kts")
+          content = gradle.read_text()
+          marker = "defaultConfig {"
+          if marker not in content:
+              raise SystemExit("Could not find Android defaultConfig")
+          if "appAuthRedirectScheme" not in content:
+              content = content.replace(marker, marker + '\\n        manifestPlaceholders.putAll(mapOf("appAuthRedirectScheme" to "com.maxai.ttfl"))', 1)
+          content = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', "minSdk = 26", content)
+          content = re.sub(r'applicationId = "[^"]+"', 'applicationId = "com.maxai.ttfl"', content)
+          gradle.write_text(content)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest.read_text()
+          match = re.search(r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>', xml, re.S)
+          if not match:
+              raise SystemExit("Could not find MainActivity in Android manifest")
+          activity = match.group(0)
+          activity = re.sub(r'android:taskAffinity="[^"]*"', 'android:taskAffinity="com.maxai.ttfl"', activity)
+          if "android:taskAffinity=" not in activity:
+              activity = activity[:-1] + ' android:taskAffinity="com.maxai.ttfl">'
+          manifest.write_text(xml[:match.start()] + activity + xml[match.end():])
+          PY
       - name: Resolve Flutter packages
         script: flutter pub get
       - name: Validate MAX Auth OAuth client
