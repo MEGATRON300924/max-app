@@ -11,6 +11,8 @@ const scopes = [
   'account:read',
   'identity:read',
   'memory:read',
+  'connected-apps:read',
+  'connected-apps:write',
 ];
 
 async function main() {
