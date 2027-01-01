@@ -60,16 +60,17 @@ class ChatMessageBubble extends StatelessWidget {
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * .88,
+            maxWidth: MediaQuery.sizeOf(context).width * (isUser ? .84 : .97),
           ),
-          margin: const EdgeInsets.only(bottom: 18),
+          margin: const EdgeInsets.only(bottom: 16),
           padding: EdgeInsets.symmetric(
             horizontal: isUser ? 15 : 2,
             vertical: isUser ? 11 : 2,
           ),
           decoration: BoxDecoration(
-            color: isUser ? const Color(0xFF20232B) : Colors.transparent,
+            color: isUser ? const Color(0xFF151515) : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
+            border: isUser ? Border.all(color: const Color(0xFF2C2C2C)) : null,
           ),
           child: isUser ? _userMessage(context) : _assistantMessage(context, videoPreview),
         ),
@@ -172,7 +173,7 @@ class ChatMessageBubble extends StatelessWidget {
                 color: Color(0xFFE5E7EB),
               ),
               codeblockDecoration: BoxDecoration(
-                color: const Color(0xFF17171B),
+                color: const Color(0xFF141414),
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
@@ -206,7 +207,7 @@ class ChatMessageBubble extends StatelessWidget {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF17171B),
+        color: const Color(0xFF141414),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF3B82F6).withOpacity(.35)),
       ),
@@ -261,7 +262,7 @@ class ChatMessageBubble extends StatelessWidget {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF17171B),
+        color: const Color(0xFF141414),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF3B82F6).withOpacity(.35)),
       ),
@@ -331,7 +332,7 @@ class ChatMessageBubble extends StatelessWidget {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF17171B),
+        color: const Color(0xFF141414),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF303038)),
       ),
@@ -401,7 +402,7 @@ class ChatMessageBubble extends StatelessWidget {
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.all(9),
         decoration: BoxDecoration(
-          color: const Color(0xFF17171B),
+          color: const Color(0xFF141414),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white12),
         ),
