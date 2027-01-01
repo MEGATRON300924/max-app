@@ -266,7 +266,7 @@ class ChatDrawer extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 onTap: () {
                   Navigator.pop(context);
-                  if (!signedIn) onSignIn();
+                  if (!signedIn) onSignIn?.call();
                 },
                 child: SizedBox(
                   height: 54,
@@ -286,9 +286,9 @@ class ChatDrawer extends StatelessWidget {
                                   user!.picture!,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) =>
-                                      Image.asset('assets/favicon2.png', fit: BoxFit.cover),
+                                      Image.asset('assets/max-ai-icon.png', fit: BoxFit.cover),
                                 )
-                              : Image.asset('assets/favicon2.png', fit: BoxFit.cover),
+                              : Image.asset('assets/max-ai-icon.png', fit: BoxFit.cover),
                         ),
                       ),
                       const SizedBox(width: 12),
