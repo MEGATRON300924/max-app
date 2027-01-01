@@ -318,6 +318,26 @@ export class MaxApi {
     return asMap(await this.request(`code-execution/jobs/${encodeURIComponent(jobId)}/cancel`, {method: 'POST'}));
   }
 
+  async saveGmailDraft(conversationId: string, input: {
+    to: string; cc?: string; bcc?: string; subject?: string; body: string;
+    draftId?: string; messageId: string;
+  }): Promise<JsonMap> {
+    return asMap(await this.request(`conversations/${encodeURIComponent(conversationId)}/gmail/drafts`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }));
+  }
+
+  async sendGmailMessage(conversationId: string, input: {
+    to: string; cc?: string; bcc?: string; subject?: string; body: string;
+    draftId: string; messageId: string;
+  }): Promise<JsonMap> {
+    return asMap(await this.request(`conversations/${encodeURIComponent(conversationId)}/gmail/send`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }));
+  }
+
   async registerDevice(externalDeviceId: string): Promise<{
     deviceId: string;
     sessionKey: string;
@@ -526,6 +546,9 @@ export class MaxApi {
                   }
                 } else if (event.name === 'response_completed') {
                   handlers.onCompleted?.(asMap(payload));
+                } else if (event.name === 'rich_block') {
+                  const block = asMap(payload);
+                  if (typeof block.type === 'string') handlers.onRichBlock?.(block as import('../types/chat').ChatRichBlock);
                 } else if (
                   event.name === 'activity'
                   || event.name === 'tool_progress'
