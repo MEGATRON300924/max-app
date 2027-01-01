@@ -208,6 +208,7 @@ function AppRoot(): React.JSX.Element {
       const codeEnabled = maxCode.enabled === true;
       setCanAccessSchools(schoolsEnabled);
       setCanAccessMaxCode(codeEnabled);
+      if (!codeEnabled) setMaxCodeModeEnabled(false);
       setScreen(current => (
         (current === 'schools' && !schoolsEnabled) || (current === 'code' && !codeEnabled)
           ? 'chat'
