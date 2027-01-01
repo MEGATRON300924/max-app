@@ -88,6 +88,7 @@ jobs:
                   marker + '\n        manifestPlaceholders.putAll(mapOf("appAuthRedirectScheme" to "com.maxai.ttfl"))',
                   1,
               )
+          gradle_content = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 26', gradle_content)
           gradle.write_text(gradle_content)
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
