@@ -12,7 +12,6 @@ workflows:
       events:
         - push
         - pull_request
-        - workflow_dispatch
       branch_patterns:
         - pattern: feat/max-ai-react-native
           include: true
