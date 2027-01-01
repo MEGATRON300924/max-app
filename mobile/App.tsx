@@ -1444,6 +1444,16 @@ function MessageBubble({
             ))}
           </View>
         ) : null}
+        {message.content.trim() ? (
+          <View style={styles.messageActionRow}>
+            <Pressable onPress={() => Clipboard.setString(message.content)} style={styles.messageAction}>
+              <Text style={styles.messageActionText}>Copy</Text>
+            </Pressable>
+            <Pressable onPress={() => { void Share.share({message: message.content}); }} style={styles.messageAction}>
+              <Text style={styles.messageActionText}>Share</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -1701,6 +1711,9 @@ const styles = StyleSheet.create({
   userBubble: {backgroundColor: COLORS.userBubble, borderTopRightRadius: 5},
   assistantBubble: {backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, borderTopLeftRadius: 0},
   messageText: {fontSize: 15, lineHeight: 23, color: COLORS.text},
+  messageActionRow: {flexDirection: 'row', gap: 14, marginTop: 8},
+  messageAction: {paddingVertical: 3, paddingHorizontal: 2},
+  messageActionText: {fontSize: 10, color: COLORS.muted, fontWeight: '600'},
   codeCard: {marginTop: 10, marginBottom: 6, borderWidth: 1, borderColor: '#30343D', borderRadius: 12, backgroundColor: '#111318', overflow: 'hidden'},
   codeCardHeader: {height: 38, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#1B1E25', borderBottomWidth: 1, borderBottomColor: '#30343D'},
   codeLanguage: {fontSize: 10, letterSpacing: 1, color: COLORS.muted, fontWeight: '700'},
