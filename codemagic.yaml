@@ -29,14 +29,14 @@ workflows:
           if marker not in content:
               raise SystemExit("Could not find Android defaultConfig")
           if "appAuthRedirectScheme" not in content:
-              content = content.replace(marker, marker + '\\n        manifestPlaceholders.putAll(mapOf("appAuthRedirectScheme" to "com.maxai.ttfl"))', 1)
-          content = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', "minSdk = 26", content)
+              content = content.replace(marker, marker + '\n        manifestPlaceholders.putAll(mapOf("appAuthRedirectScheme" to "com.maxai.ttfl"))', 1)
+          content = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', "minSdk = 26", content)
           content = re.sub(r'applicationId = "[^"]+"', 'applicationId = "com.maxai.ttfl"', content)
           gradle.write_text(content)
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text()
-          match = re.search(r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>', xml, re.S)
+          match = re.search(r'<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>', xml, re.S)
           if not match:
               raise SystemExit("Could not find MainActivity in Android manifest")
           activity = match.group(0)
