@@ -45,6 +45,7 @@ class ChatResponseService {
     void Function(String text)? onTextUpdate,
     void Function(Map<String, dynamic> metadata)? onMetadata,
     bool persistAttachments = true,
+    bool codingMode = false,
   }) async {
     final prepared = attachments.isEmpty
         ? null
@@ -148,6 +149,7 @@ class ChatResponseService {
     await for (final delta in _api.sendMessage(
       conversationId,
       boundedPrompt,
+      codingMode: codingMode,
       onCompleted: (metadata) {
         final rawConfirmations = metadata['confirmations'];
         if (rawConfirmations is List) {
