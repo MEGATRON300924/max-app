@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:max_ai/config/app_config.dart';
 import 'package:max_ai/models/chat_message.dart';
 import 'package:max_ai/services/auth_service.dart';
@@ -67,6 +70,94 @@ void main() {
 
       expect(user.id, 'user-456');
       expect(user.betaTesterApproved, isTrue);
+    });
+  });
+
+  group('MAX Voice synthesis', () {
+    test('uses the authenticated MAX Backend speech endpoint and accepts WAV', () async {
+      late http.Request captured;
+      final api = MaxApi(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            Uint8List.fromList([82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69]),
+            200,
+            headers: {'content-type': 'audio/wav; charset=binary'},
+          );
+        }),
+        accessTokenProvider: () async => 'native-access-token',
+      );
+
+      final audio = await api.synthesizeSpeech('Hello MAX', voiceSlot: '1');
+
+      expect(captured.url.toString(), 'https://ai.max-ai.name.ng/api/v1/voice/speak');
+      expect(captured.headers['Authorization'], 'Bearer native-access-token');
+      expect(captured.headers['Accept'], contains('audio/wav'));
+      expect(jsonDecode(captured.body), {
+        'text': 'Hello MAX',
+        'voiceSlot': '1',
+      });
+      expect(audio.contentType, 'audio/wav');
+      expect(audio.bytes.take(4), [82, 73, 70, 70]);
+      api.dispose();
+    });
+
+    test('refreshes an expired access token once before retrying speech', () async {
+      final authorizationHeaders = <String>[];
+      var refreshCalls = 0;
+      var requests = 0;
+      final api = MaxApi(
+        client: MockClient((request) async {
+          requests += 1;
+          authorizationHeaders.add(request.headers['Authorization'] ?? '');
+          if (requests == 1) {
+            return http.Response(
+              jsonEncode({'error': {'message': 'Expired access token'}}),
+              401,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response.bytes(
+            Uint8List.fromList([1, 2, 3, 4]),
+            200,
+            headers: {'content-type': 'audio/mpeg'},
+          );
+        }),
+        accessTokenProvider: () async => 'expired-token',
+        refreshAccessToken: (rejectedToken) async {
+          expect(rejectedToken, 'expired-token');
+          refreshCalls += 1;
+          return 'refreshed-token';
+        },
+      );
+
+      final audio = await api.synthesizeSpeech('Speak again');
+
+      expect(requests, 2);
+      expect(refreshCalls, 1);
+      expect(authorizationHeaders, [
+        'Bearer expired-token',
+        'Bearer refreshed-token',
+      ]);
+      expect(audio.contentType, 'audio/mpeg');
+      api.dispose();
+    });
+
+    test('rejects non-audio responses instead of trying to play an error page', () async {
+      final api = MaxApi(
+        client: MockClient((request) async => http.Response(
+          '<html>service unavailable</html>',
+          200,
+          headers: {'content-type': 'text/html'},
+        )),
+        accessTokenProvider: () async => 'native-access-token',
+      );
+
+      await expectLater(
+        api.synthesizeSpeech('Hello MAX'),
+        throwsA(isA<MaxApiException>()),
+      );
+      api.dispose();
     });
   });
 
