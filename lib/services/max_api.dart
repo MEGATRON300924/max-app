@@ -17,15 +17,32 @@ class MaxApiException implements Exception {
   String toString() => message;
 }
 
+class MaxSpeechAudio {
+  const MaxSpeechAudio({required this.bytes, required this.contentType});
+
+  final Uint8List bytes;
+  final String contentType;
+}
+
 /// Authenticated API boundary for MAX Backend, MAX Auth and MAX web routes.
 ///
 /// UI code should call named methods here rather than constructing endpoints
 /// or authorization headers itself.
 class MaxApi {
-  MaxApi({MaxAuthService? auth}) : _auth = auth ?? MaxAuthService.instance;
+  MaxApi({
+    MaxAuthService? auth,
+    http.Client? client,
+    Future<String> Function()? accessTokenProvider,
+    Future<String> Function(String rejectedToken)? refreshAccessToken,
+  })  : _auth = auth ?? MaxAuthService.instance,
+        _client = client ?? http.Client(),
+        _accessTokenProvider = accessTokenProvider,
+        _refreshAccessToken = refreshAccessToken;
 
   final MaxAuthService _auth;
-  final http.Client _client = http.Client();
+  final http.Client _client;
+  final Future<String> Function()? _accessTokenProvider;
+  final Future<String> Function(String rejectedToken)? _refreshAccessToken;
 
   Map<String, String> _headers(
     String accessToken, {
@@ -115,6 +132,94 @@ class MaxApi {
       response = await send(token);
     }
     return _decode(response);
+  }
+
+  Future<MaxSpeechAudio> synthesizeSpeech(
+    String text, {
+    String voiceSlot = '2',
+  }) async {
+    final clean = text.trim();
+    if (clean.isEmpty) {
+      throw const MaxApiException('Enter the text you want MAX to speak.');
+    }
+    if (clean.length > 10000) {
+      throw const MaxApiException('MAX voice responses must be 10,000 characters or fewer.');
+    }
+    if (voiceSlot != '1' && voiceSlot != '2') {
+      throw const MaxApiException('The selected MAX voice slot is invalid.');
+    }
+
+    Future<http.Response> send(String token) async {
+      final request = http.Request(
+        'POST',
+        AppConfig.backendUri('voice/speak'),
+      )
+        ..headers.addAll({
+          'Authorization': 'Bearer $token',
+          'Accept': 'audio/mpeg, audio/wav, application/octet-stream',
+          'Content-Type': 'application/json',
+        })
+        ..body = jsonEncode({'text': clean, 'voiceSlot': voiceSlot});
+
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      return http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 45));
+    }
+
+    var token = _accessTokenProvider != null
+        ? await _accessTokenProvider()
+        : await _auth.requireAccessToken();
+    var response = await send(token);
+    if (response.statusCode == 401) {
+      token = _refreshAccessToken != null
+          ? await _refreshAccessToken(token)
+          : await _auth.refreshAfterUnauthorized(token);
+      response = await send(token);
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      dynamic payload;
+      try {
+        payload = jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        payload = null;
+      }
+      final error = payload is Map ? payload['error'] : null;
+      final message = error is Map
+          ? error['message']
+          : error is String
+              ? error
+              : payload is Map
+                  ? payload['message']
+                  : null;
+      throw MaxApiException(
+        message?.toString() ?? 'MAX could not generate speech (' + response.statusCode.toString() + ').',
+        statusCode: response.statusCode,
+      );
+    }
+
+    final contentType = (response.headers['content-type'] ?? '')
+        .split(';')
+        .first
+        .trim()
+        .toLowerCase();
+    if (!contentType.startsWith('audio/') &&
+        contentType != 'application/octet-stream') {
+      throw const MaxApiException('MAX returned an unsupported audio format.');
+    }
+    if (response.bodyBytes.isEmpty) {
+      throw const MaxApiException('MAX returned an empty audio response.');
+    }
+    if (response.bodyBytes.length > 15 * 1024 * 1024) {
+      throw const MaxApiException('MAX returned an audio response that is too large.');
+    }
+
+    return MaxSpeechAudio(
+      bytes: response.bodyBytes,
+      contentType: contentType,
+    );
   }
 
   Future<Map<String, dynamic>> visionReply(
